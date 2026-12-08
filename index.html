@@ -1213,15 +1213,13 @@ window.__ASSETS = {"portrait":"data:image/jpeg;base64,/9j//gAQTGF2YzYyLjI4LjEwMQ
       threadScroll.scrollTop = computePinnedScroll(mainM5BottomLocal);
 
       const toRects = Object.fromEntries(REL_KEYS.map(k => [k, threadRelEls[k].getBoundingClientRect()]));
-      const m5ToRect = threadM5Bubble.getBoundingClientRect();
-      const m5FromW = m5FromRect.width / s, m5ToW = m5ToRect.width / s;
-      const quoteTotalH = Math.max(0, (m5FromRect.height - m5ToRect.height) / s);
-      const quoteRowH = Math.max(0, quoteTotalH - 6), quoteRowGap = quoteTotalH - quoteRowH;
-      threadM5Quote.style.display = 'flex';
 
+      // Keep M5 as the clean compact new bubble (NO height/width squishing!) with a subtle downward glide (-14px -> 0)
       const deltas = {};
       for (const k of REL_KEYS) {
-        let dy = k === 'm5' ? (fromRects.m5.bottom - toRects.m5.bottom) / s : (fromRects[k].top - toRects[k].top) / s;
+        let dy = k === 'm5'
+          ? ((fromRects.m5.bottom - toRects.m5.bottom) / s - 14)
+          : (fromRects[k].top - toRects[k].top) / s;
         const vis = fromRects[k].bottom > phoneRect.top - 40 * s && fromRects[k].top < phoneRect.bottom + 40 * s;
         if (!vis) dy = Math.max(-560, Math.min(560, dy));
         deltas[k] = dy;
@@ -1233,21 +1231,15 @@ window.__ASSETS = {"portrait":"data:image/jpeg;base64,/9j//gAQTGF2YzYyLjI4LjEwMQ
         if (tMs >= 80 && tMs <= 265) setPhase('mid', '过渡 · 蒙层 & 按钮形变');
         else if (tMs > 265) setPhase('clustered', '聚合态 · 可滚动');
         applyChromeEnter(tMs);
-        const curQL = quoteTotalH * curFrac;
-        threadM5Bubble.style.width = `${lerp(m5FromW, m5ToW, pPos).toFixed(2)}px`;
-        threadM5Quote.style.height = `${(quoteRowH * curFrac).toFixed(2)}px`;
-        threadM5Quote.style.marginBottom = `${(quoteRowGap * curFrac).toFixed(2)}px`;
-        threadM5Quote.style.opacity = (1 - easeOutQuart(subProgress(tMs, 8, 145))).toFixed(3);
+        threadRelEls.m5.style.opacity = lerp(0.15, 1, easeOutQuart(subProgress(tMs, 0, 140))).toFixed(3);
         for (const k of REL_KEYS) {
-          let y = deltas[k] * curFrac;
-          if (k === 'm5' || k === 'm6') y -= curQL;
+          const y = deltas[k] * curFrac;
           threadRelEls[k].style.transform = `translate3d(0, ${y.toFixed(2)}px, 0)`;
         }
         if (tMs < DURATION) rafId = requestAnimationFrame(frame);
         else {
           applyChromeEnter(DURATION);
-          for (const k of REL_KEYS) threadRelEls[k].style.transform = '';
-          threadM5Bubble.style.width = ''; threadM5Quote.style.display = 'none';
+          for (const k of REL_KEYS) { threadRelEls[k].style.transform = ''; threadRelEls[k].style.opacity = '1'; }
           threadScroll.classList.remove('animating'); mode = 'clustered';
           setPhase('clustered', '聚合态 · 可滑动查看'); rafId = null;
         }
@@ -1261,15 +1253,12 @@ window.__ASSETS = {"portrait":"data:image/jpeg;base64,/9j//gAQTGF2YzYyLjI4LjEwMQ
       const s = getScale(phone), phoneRect = phone.getBoundingClientRect();
       const fromRects = Object.fromEntries(REL_KEYS.map(k => [k, threadRelEls[k].getBoundingClientRect()]));
       const toRects = Object.fromEntries(REL_KEYS.map(k => [k, mainRelEls[k].getBoundingClientRect()]));
-      const m5FromRect = threadM5Bubble.getBoundingClientRect(), m5ToRect = mainM5Bubble.getBoundingClientRect();
-      const m5FromW = m5FromRect.width / s, m5ToW = m5ToRect.width / s;
-      const quoteTotalH = Math.max(0, (m5ToRect.height - m5FromRect.height) / s);
-      const quoteRowH = Math.max(0, quoteTotalH - 6), quoteRowGap = quoteTotalH - quoteRowH;
-      threadM5Quote.style.display = 'flex'; threadM5Quote.style.height = '0px'; threadM5Quote.style.marginBottom = '0px'; threadM5Quote.style.opacity = '0';
 
       const deltas = {};
       for (const k of REL_KEYS) {
-        let dy = k === 'm5' ? (toRects.m5.bottom - fromRects.m5.bottom) / s : (toRects[k].top - fromRects[k].top) / s;
+        let dy = k === 'm5'
+          ? ((toRects.m5.bottom - fromRects.m5.bottom) / s - 12)
+          : (toRects[k].top - fromRects[k].top) / s;
         const vis = toRects[k].bottom > phoneRect.top - 40 * s && toRects[k].top < phoneRect.bottom + 40 * s;
         if (!vis) dy = Math.max(-640, Math.min(640, dy));
         deltas[k] = dy;
@@ -1280,25 +1269,28 @@ window.__ASSETS = {"portrait":"data:image/jpeg;base64,/9j//gAQTGF2YzYyLjI4LjEwMQ
         const tMs = (now - startTime) * speedMultiplier, pPos = iosSpringSilky(tMs, DURATION, 90);
         if (tMs >= 80 && tMs <= 265) setPhase('mid', '还原 · 蒙层 & 按钮形变');
         else if (tMs > 265) setPhase('', '原对话 · 回到原位');
-        const origOp = (1 - easeOutQuart(subProgress(tMs, 0, 90))).toFixed(3);
-        for (const k of REL_KEYS) mainRelEls[k].style.opacity = origOp;
-        applyChromeExit(tMs);
-        const curQL = quoteTotalH * pPos;
-        threadM5Bubble.style.width = `${lerp(m5FromW, m5ToW, pPos).toFixed(2)}px`;
-        threadM5Quote.style.height = `${(quoteRowH * pPos).toFixed(2)}px`;
-        threadM5Quote.style.marginBottom = `${(quoteRowGap * pPos).toFixed(2)}px`;
-        threadM5Quote.style.opacity = easeOutQuart(subProgress(tMs, 75, 290)).toFixed(3);
+
+        // Keep other related slots hidden until 0.00px atomic handoff; cleanly cross-fade M5 back into original quoted bubble
+        const origHideOp = (1 - easeOutQuart(subProgress(tMs, 0, 90))).toFixed(3);
         for (const k of REL_KEYS) {
-          let y = deltas[k] * pPos;
-          if (k === 'm5' || k === 'm6') y -= curQL;
+          if (k === 'm5') {
+            mainRelEls.m5.style.opacity = easeOutQuart(subProgress(tMs, 150, 340)).toFixed(3);
+          } else {
+            mainRelEls[k].style.opacity = origHideOp;
+          }
+        }
+        applyChromeExit(tMs);
+        threadRelEls.m5.style.opacity = (1 - easeOutQuart(subProgress(tMs, 140, 320))).toFixed(3);
+        for (const k of REL_KEYS) {
+          const y = deltas[k] * pPos;
           threadRelEls[k].style.transform = `translate3d(0, ${y.toFixed(2)}px, 0)`;
         }
         if (tMs < DURATION) rafId = requestAnimationFrame(frame);
         else {
           applyChromeExit(DURATION); mainScroll.style.filter = ''; backdropVeil.style.opacity = '0';
-          for (const k of REL_KEYS) { mainRelEls[k].style.opacity = ''; threadRelEls[k].style.transform = ''; }
+          for (const k of REL_KEYS) { mainRelEls[k].style.opacity = ''; threadRelEls[k].style.transform = ''; threadRelEls[k].style.opacity = '1'; }
           mainScroll.classList.remove('locked'); mainScroll.scrollTop = savedMainScrollTop;
-          threadScroll.classList.remove('active', 'animating'); threadM5Bubble.style.width = ''; threadM5Quote.style.display = 'none';
+          threadScroll.classList.remove('active', 'animating');
           mode = 'normal'; setPhase('', '原对话 · 可滑动'); rafId = null;
         }
       }
