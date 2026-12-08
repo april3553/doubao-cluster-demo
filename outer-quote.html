@@ -950,9 +950,10 @@
       }
     }
     el.addEventListener('pointerdown', e => {
+      dragTracker.dist = 0;
       if (e.pointerType !== 'mouse' || e.button !== 0) return;
       if (el.classList.contains('locked') || el.classList.contains('animating')) return;
-      stopM(); isDown = true; pointerId = e.pointerId; captured = false; dragTracker.dist = 0;
+      stopM(); isDown = true; pointerId = e.pointerId; captured = false;
       startY = lastY = e.clientY; lastTime = performance.now();
       startScroll = el.scrollTop; velocity = 0; el.classList.add('dragging');
     });
@@ -1136,8 +1137,7 @@
         if (tMs < DURATION) requestAnimationFrame(frame);
         else {
           applyChromeExit(DURATION); mainScroll.style.filter = ''; backdropVeil.style.opacity = '0';
-          for (const el of mainHideEls) el.style.opacity = '';
-          for (const k of REL_KEYS) { threadRelEls[k].style.transform = ''; }
+          for (const k of REL_KEYS) { mainRelEls[k].style.opacity = ''; threadRelEls[k].style.transform = ''; }
           mainScroll.classList.remove('locked'); mainScroll.scrollTop = savedMainScrollTop;
           threadScroll.classList.remove('active', 'animating'); mode = 'normal';
         }
@@ -1511,7 +1511,7 @@
       const DURATION = 580, startTime = performance.now();
       function frame(now) {
         const tMs = now - startTime, pPos = iosSpringSilky(tMs, DURATION, 90);
-        for (const el of mainHideEls) el.style.opacity = '0';
+        for (const k of REL_KEYS) mainRelEls[k].style.opacity = '0';
         applyChromeExit(tMs);
         for (const k of REL_KEYS) threadRelEls[k].style.transform = `translate3d(0, ${(deltas[k] * pPos).toFixed(2)}px, 0)`;
         const pExtraOut = easeOutQuart(subProgress(tMs, 0, 150));
@@ -1519,8 +1519,7 @@
         if (tMs < DURATION) requestAnimationFrame(frame);
         else {
           applyChromeExit(DURATION); mainScroll.style.filter = ''; backdropVeil.style.opacity = '0';
-          for (const el of mainHideEls) el.style.opacity = '';
-          for (const k of REL_KEYS) { threadRelEls[k].style.transform = ''; }
+          for (const k of REL_KEYS) { mainRelEls[k].style.opacity = ''; threadRelEls[k].style.transform = ''; }
           mainScroll.classList.remove('locked'); mainScroll.scrollTop = savedMainScrollTop;
           threadScroll.classList.remove('active', 'animating');
           extraEls.forEach(el => { el.style.opacity = '1'; el.style.transform = ''; });
