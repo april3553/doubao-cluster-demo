@@ -1433,12 +1433,9 @@
     // 2. Lock background #main-scroll so blurred original chat NEVER scrolls
     mainScroll.classList.add('locked');
 
-    // 3. Prepare #thread-scroll with M5 pinned IN PLACE at its exact screen bottom coordinate!
+    // 3. Prepare #thread-scroll with M5 pinned IN PLACE as clean compact new bubble (NO height/width squishing!)
     threadM5Bubble.style.width = '';
     threadM5Quote.style.display = 'none';
-    threadM5Quote.style.height = '0px';
-    threadM5Quote.style.marginBottom = '0px';
-    threadM5Quote.style.opacity = '0';
     for (const k of REL_KEYS) {
       threadRelEls[k].style.transform = 'none';
       threadRelEls[k].style.opacity = '1';
@@ -1452,20 +1449,12 @@
     for (const k of REL_KEYS) {
       toRects[k] = threadRelEls[k].getBoundingClientRect();
     }
-    const m5ToRect = threadM5Bubble.getBoundingClientRect();
-    // Exact height difference between quoted M5 and compact M5
-    const quoteTotalH = Math.max(0, m5FromRect.height - m5ToRect.height);
-    const quoteRowH = Math.max(0, quoteTotalH - 6);
-    const quoteRowGap = quoteTotalH - quoteRowH;
 
-    // Show collapsible quote for morphing
-    threadM5Quote.style.display = 'flex';
-
-    // 4. Compute exact FLIP vertical deltas (M5 uses bottom-anchored delta so clicked message stays 0.00px pinned!)
+    // 4. Compute exact FLIP vertical deltas; M5 directly replaces as new compact bubble with a subtle downward glide (-14px -> 0)
     const deltas = {};
     for (const k of REL_KEYS) {
       let dy = (k === 'm5')
-        ? (fromRects.m5.bottom - toRects.m5.bottom)
+        ? (fromRects.m5.bottom - toRects.m5.bottom - 14)
         : (fromRects[k].top - toRects[k].top);
       const fromVisible = fromRects[k].bottom > phoneRect.top - 40 && fromRects[k].top < phoneRect.bottom + 40;
       if (!fromVisible) {
@@ -1475,7 +1464,7 @@
       deltas[k] = dy;
     }
 
-    const DURATION = 600; // Full 60fps iOS silky settling tail (measured f004 -> f040 = 600ms)
+    const DURATION = 600;
     const startTime = performance.now();
 
     function frame(now) {
@@ -1488,43 +1477,22 @@
         setPhase('clustered', '图3/图5 · 相关消息聚合态');
       }
 
-      // Apply chrome transitions (blur veil, top-right morphing pill, bottom glide)
       applyChromeEnter(tMs);
+      threadRelEls.m5.style.opacity = lerp(0.15, 1, easeOutQuart(subProgress(tMs, 0, 140))).toFixed(3);
 
-      // Collapse quote bar & narrow M5 width in EXACT harmonic unison with pPos
-      const pMorph = pPos;
-      const curW = lerp(m5FromRect.width, m5ToRect.width, pMorph);
-      const curQuoteFrac = 1 - pMorph;
-      const curQuoteLayoutH = quoteTotalH * curQuoteFrac;
-
-      threadM5Bubble.style.width = `${curW.toFixed(2)}px`;
-      threadM5Quote.style.height = `${(quoteRowH * curQuoteFrac).toFixed(2)}px`;
-      threadM5Quote.style.marginBottom = `${(quoteRowGap * curQuoteFrac).toFixed(2)}px`;
-      threadM5Quote.style.opacity = (1 - easeOutQuart(subProgress(tMs, 8, 145))).toFixed(3);
-
-      // FLIP every related message along exact iOS silky spring.
-      // M5 & M6 both subtract curQuoteLayoutH so:
-      //   - M5's main text ("鼻炎持续了两个月，最近又开始了") stays 0.00px rock-solid in place!
-      //   - M6 below it experiences 0.00px layout reflow jump!
       for (const k of REL_KEYS) {
-        let y = deltas[k] * (1 - pPos);
-        if (k === 'm5' || k === 'm6') y -= curQuoteLayoutH;
+        const y = deltas[k] * (1 - pPos);
         threadRelEls[k].style.transform = `translate3d(0, ${y.toFixed(2)}px, 0)`;
       }
 
       if (tMs < DURATION) {
         rafId = requestAnimationFrame(frame);
       } else {
-        // Settle cleanly with 0.00px jump
         applyChromeEnter(DURATION);
         for (const k of REL_KEYS) {
           threadRelEls[k].style.transform = '';
+          threadRelEls[k].style.opacity = '1';
         }
-        threadM5Bubble.style.width = '';
-        threadM5Quote.style.display = 'none';
-        threadM5Quote.style.height = '0px';
-        threadM5Quote.style.marginBottom = '0px';
-        threadM5Quote.style.opacity = '0';
         threadScroll.classList.remove('animating');
         mode = 'clustered';
         setPhase('clustered', '图3/图5 · 可滑动查看聚合消息');
@@ -1541,11 +1509,8 @@
     mode = 'exiting';
     threadScroll.classList.add('animating');
 
-    // Guarantee #main-scroll is at the exact saved scroll position from when clustering was entered
     mainScroll.scrollTop = savedMainScrollTop;
 
-    // 1. Measure CURRENT live positions in #thread-scroll (works regardless of how far user scrolled 图5!)
-    //    and exact TARGET positions in #main-scroll at savedMainScrollTop!
     const phoneRect = phone.getBoundingClientRect();
     const fromRects = {};
     const toRects = {};
@@ -1553,22 +1518,11 @@
       fromRects[k] = threadRelEls[k].getBoundingClientRect();
       toRects[k] = mainRelEls[k].getBoundingClientRect();
     }
-    const m5FromRect = threadM5Bubble.getBoundingClientRect();
-    const m5ToRect = mainM5Bubble.getBoundingClientRect();
-    const quoteTotalH = Math.max(0, m5ToRect.height - m5FromRect.height);
-    const quoteRowH = Math.max(0, quoteTotalH - 6);
-    const quoteRowGap = quoteTotalH - quoteRowH;
 
-    threadM5Quote.style.display = 'flex';
-    threadM5Quote.style.height = '0px';
-    threadM5Quote.style.marginBottom = '0px';
-    threadM5Quote.style.opacity = '0';
-
-    // Exact unclamped deltas for all visible target slots; M5 uses bottom-anchored delta for 0.00px symmetry!
     const deltas = {};
     for (const k of REL_KEYS) {
       let dy = (k === 'm5')
-        ? (toRects.m5.bottom - fromRects.m5.bottom)
+        ? (toRects.m5.bottom - fromRects.m5.bottom - 12)
         : (toRects[k].top - fromRects[k].top);
       const toVisible = toRects[k].bottom > phoneRect.top - 40 && toRects[k].top < phoneRect.bottom + 40;
       if (!toVisible) {
@@ -1578,7 +1532,7 @@
       deltas[k] = dy;
     }
 
-    const DURATION = 580; // Full 60fps iOS silky return tail (measured f135 -> f168 = 550ms)
+    const DURATION = 580;
     const startTime = performance.now();
 
     function frame(now) {
@@ -1591,53 +1545,39 @@
         setPhase('', '图2 · 回到进入筛选时的原位置');
       }
 
-      // Fade out duplicate related slots in #main-scroll while backdrop is STILL heavily blurred (0..90ms)
-      const pHideOrig = easeOutQuart(subProgress(tMs, 0, 90));
-      const origSlotOp = (1 - pHideOrig).toFixed(3);
+      const origHideOp = (1 - easeOutQuart(subProgress(tMs, 0, 90))).toFixed(3);
       for (const k of REL_KEYS) {
-        mainRelEls[k].style.opacity = origSlotOp;
+        if (k === 'm5') {
+          mainRelEls.m5.style.opacity = easeOutQuart(subProgress(tMs, 150, 340)).toFixed(3);
+        } else {
+          mainRelEls[k].style.opacity = origHideOp;
+        }
       }
 
-      // Apply reverse chrome transitions
       applyChromeExit(tMs);
+      threadRelEls.m5.style.opacity = (1 - easeOutQuart(subProgress(tMs, 140, 320))).toFixed(3);
 
-      // Expand M5 width & quote bar back in EXACT harmonic unison with pPos
-      const pExpand = pPos;
-      const curQuoteLayoutH = quoteTotalH * pExpand;
-      threadM5Bubble.style.width = `${lerp(m5FromRect.width, m5ToRect.width, pExpand).toFixed(2)}px`;
-      threadM5Quote.style.height = `${(quoteRowH * pExpand).toFixed(2)}px`;
-      threadM5Quote.style.marginBottom = `${(quoteRowGap * pExpand).toFixed(2)}px`;
-      threadM5Quote.style.opacity = easeOutQuart(subProgress(tMs, 75, 290)).toFixed(3);
-
-      // FLIP messages back to their exact 0.00px saved coordinates in #main-scroll.
-      // M5 & M6 both subtract curQuoteLayoutH so expansion causes ZERO drift on M5's main text or M6!
       for (const k of REL_KEYS) {
-        let y = deltas[k] * pPos;
-        if (k === 'm5' || k === 'm6') y -= curQuoteLayoutH;
+        const y = deltas[k] * pPos;
         threadRelEls[k].style.transform = `translate3d(0, ${y.toFixed(2)}px, 0)`;
       }
 
       if (tMs < DURATION) {
         rafId = requestAnimationFrame(frame);
       } else {
-        // Atomic 0.00px pixel-exact handoff in a single frame — ZERO fade ghost, ZERO snap!
         applyChromeExit(DURATION);
         mainScroll.style.filter = '';
         backdropVeil.style.opacity = '0';
         for (const k of REL_KEYS) {
           mainRelEls[k].style.opacity = '';
           threadRelEls[k].style.transform = '';
+          threadRelEls[k].style.opacity = '1';
         }
         mainScroll.classList.remove('locked');
         mainScroll.scrollTop = savedMainScrollTop;
 
         threadScroll.classList.remove('active', 'animating');
         threadScroll.style.opacity = '1';
-        threadM5Bubble.style.width = '';
-        threadM5Quote.style.display = 'none';
-        threadM5Quote.style.height = '0px';
-        threadM5Quote.style.marginBottom = '0px';
-        threadM5Quote.style.opacity = '0';
 
         mode = 'normal';
         setPhase('', '图1/图2 · 原对话可滑动');
