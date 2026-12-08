@@ -1426,15 +1426,13 @@ window.__IMGS = {
     navRightClose.style.filter = `blur(${(8 * (1 - pCloseIn)).toFixed(2)}px)`;
     navRightClose.style.transform = `scale(${lerp(0.68, 1, pCloseIn).toFixed(3)})`;
 
-    // 5. Bottom 4-icon dock tucks away; floating input glides down 68px
-    const pDockOut = easeOutQuart(subProgress(tMs, 18, 225));
-    bottomDockWrap.style.opacity = (1 - pDockOut).toFixed(3);
-    bottomDockWrap.style.transform = `translateY(${(16 * pDockOut).toFixed(2)}px)`;
-    bottomDockWrap.style.pointerEvents = pDockOut > 0.4 ? 'none' : 'auto';
+    // 5. Bottom 4-icon dock + input bar: switch directly with NO animation
+    bottomDockWrap.style.opacity = '0';
+    bottomDockWrap.style.transform = '';
+    bottomDockWrap.style.pointerEvents = 'none';
 
-    const pInput = iosSpringSilky(tMs, 600, 94);
-    inputPillWrap.style.transform = `translateY(${(68 * pInput).toFixed(2)}px)`;
-    bottomFade.style.height = `${lerp(184, 96, pDockOut).toFixed(1)}px`;
+    inputPillWrap.style.transform = 'translateY(68px)';
+    bottomFade.style.height = '96px';
   }
 
   function applyChromeExit(tMs) {
@@ -1468,14 +1466,12 @@ window.__IMGS = {
     navRightNormal.style.filter = `blur(${(8 * (1 - pNormIn)).toFixed(2)}px)`;
     navRightNormal.style.transform = `scale(${lerp(0.72, 1, pNormIn).toFixed(3)})`;
 
-    const pDockIn = easeOutQuart(subProgress(tMs, 145, 385));
-    bottomDockWrap.style.opacity = pDockIn.toFixed(3);
-    bottomDockWrap.style.transform = `translateY(${(16 * (1 - pDockIn)).toFixed(2)}px)`;
-    bottomDockWrap.style.pointerEvents = pDockIn > 0.5 ? 'auto' : 'none';
+    bottomDockWrap.style.opacity = '1';
+    bottomDockWrap.style.transform = '';
+    bottomDockWrap.style.pointerEvents = 'auto';
 
-    const pInputBack = iosSpringSilky(tMs, 580, 90);
-    inputPillWrap.style.transform = `translateY(${(68 * (1 - pInputBack)).toFixed(2)}px)`;
-    bottomFade.style.height = `${lerp(96, 184, pDockIn).toFixed(1)}px`;
+    inputPillWrap.style.transform = '';
+    bottomFade.style.height = '184px';
   }
 
   // ==================== ENTER FILTER (IN-PLACE PINNING ON CLICKED CARD) ====================
