@@ -1214,11 +1214,11 @@ window.__ASSETS = {"portrait":"data:image/jpeg;base64,/9j//gAQTGF2YzYyLjI4LjEwMQ
 
       const toRects = Object.fromEntries(REL_KEYS.map(k => [k, threadRelEls[k].getBoundingClientRect()]));
 
-      // Keep M5 as the clean compact new bubble (NO height/width squishing!) with a subtle downward glide (-14px -> 0)
+      // Keep M5 as the clean compact new bubble (NO height/width squishing!) with subtle downward glide (-10px -> 0) + soft rack-focus
       const deltas = {};
       for (const k of REL_KEYS) {
         let dy = k === 'm5'
-          ? ((fromRects.m5.bottom - toRects.m5.bottom) / s - 14)
+          ? ((fromRects.m5.bottom - toRects.m5.bottom) / s - 10)
           : (fromRects[k].top - toRects[k].top) / s;
         const vis = fromRects[k].bottom > phoneRect.top - 40 * s && fromRects[k].top < phoneRect.bottom + 40 * s;
         if (!vis) dy = Math.max(-560, Math.min(560, dy));
@@ -1231,7 +1231,9 @@ window.__ASSETS = {"portrait":"data:image/jpeg;base64,/9j//gAQTGF2YzYyLjI4LjEwMQ
         if (tMs >= 80 && tMs <= 265) setPhase('mid', '过渡 · 蒙层 & 按钮形变');
         else if (tMs > 265) setPhase('clustered', '聚合态 · 可滚动');
         applyChromeEnter(tMs);
-        threadRelEls.m5.style.opacity = lerp(0.15, 1, easeOutQuart(subProgress(tMs, 0, 140))).toFixed(3);
+        const pM5In = easeOutQuart(subProgress(tMs, 0, 180));
+        threadRelEls.m5.style.opacity = pM5In.toFixed(3);
+        threadRelEls.m5.style.filter = `blur(${(3.5 * (1 - pM5In)).toFixed(2)}px)`;
         for (const k of REL_KEYS) {
           const y = deltas[k] * curFrac;
           threadRelEls[k].style.transform = `translate3d(0, ${y.toFixed(2)}px, 0)`;
@@ -1239,7 +1241,7 @@ window.__ASSETS = {"portrait":"data:image/jpeg;base64,/9j//gAQTGF2YzYyLjI4LjEwMQ
         if (tMs < DURATION) rafId = requestAnimationFrame(frame);
         else {
           applyChromeEnter(DURATION);
-          for (const k of REL_KEYS) { threadRelEls[k].style.transform = ''; threadRelEls[k].style.opacity = '1'; }
+          for (const k of REL_KEYS) { threadRelEls[k].style.transform = ''; threadRelEls[k].style.opacity = '1'; threadRelEls[k].style.filter = ''; }
           threadScroll.classList.remove('animating'); mode = 'clustered';
           setPhase('clustered', '聚合态 · 可滑动查看'); rafId = null;
         }
@@ -1254,10 +1256,12 @@ window.__ASSETS = {"portrait":"data:image/jpeg;base64,/9j//gAQTGF2YzYyLjI4LjEwMQ
       const fromRects = Object.fromEntries(REL_KEYS.map(k => [k, threadRelEls[k].getBoundingClientRect()]));
       const toRects = Object.fromEntries(REL_KEYS.map(k => [k, mainRelEls[k].getBoundingClientRect()]));
 
+      const m5DyRaw = (toRects.m5.bottom - fromRects.m5.bottom) / s;
+      const m5Scrolled = Math.abs(m5DyRaw) > 6;
       const deltas = {};
       for (const k of REL_KEYS) {
         let dy = k === 'm5'
-          ? ((toRects.m5.bottom - fromRects.m5.bottom) / s - 12)
+          ? (m5Scrolled ? m5DyRaw : -6)
           : (toRects[k].top - fromRects[k].top) / s;
         const vis = toRects[k].bottom > phoneRect.top - 40 * s && toRects[k].top < phoneRect.bottom + 40 * s;
         if (!vis) dy = Math.max(-640, Math.min(640, dy));
@@ -1270,17 +1274,19 @@ window.__ASSETS = {"portrait":"data:image/jpeg;base64,/9j//gAQTGF2YzYyLjI4LjEwMQ
         if (tMs >= 80 && tMs <= 265) setPhase('mid', '还原 · 蒙层 & 按钮形变');
         else if (tMs > 265) setPhase('', '原对话 · 回到原位');
 
-        // Keep other related slots hidden until 0.00px atomic handoff; cleanly cross-fade M5 back into original quoted bubble
+        // Keep mainM5 visible at opacity:1 inside #main-scroll so it un-blurs seamlessly into focus (cinema rack-focus!)
+        // Hide other related slots while flying so there are zero duplicates behind m6/m5_time
         const origHideOp = (1 - easeOutQuart(subProgress(tMs, 0, 90))).toFixed(3);
         for (const k of REL_KEYS) {
-          if (k === 'm5') {
-            mainRelEls.m5.style.opacity = easeOutQuart(subProgress(tMs, 150, 340)).toFixed(3);
-          } else {
-            mainRelEls[k].style.opacity = origHideOp;
-          }
+          if (k === 'm5') mainRelEls.m5.style.opacity = '1';
+          else mainRelEls[k].style.opacity = origHideOp;
         }
         applyChromeExit(tMs);
-        threadRelEls.m5.style.opacity = (1 - easeOutQuart(subProgress(tMs, 140, 320))).toFixed(3);
+
+        // Gently rack threadM5 out of focus into the sharpening mainM5 underneath (zero double-vision, zero abrupt pop!)
+        const pM5Out = smootherstep(subProgress(tMs, m5Scrolled ? 120 : 45, m5Scrolled ? 340 : 265));
+        threadRelEls.m5.style.opacity = (1 - pM5Out).toFixed(3);
+        threadRelEls.m5.style.filter = `blur(${(5 * pM5Out).toFixed(2)}px)`;
         for (const k of REL_KEYS) {
           const y = deltas[k] * pPos;
           threadRelEls[k].style.transform = `translate3d(0, ${y.toFixed(2)}px, 0)`;
@@ -1288,7 +1294,7 @@ window.__ASSETS = {"portrait":"data:image/jpeg;base64,/9j//gAQTGF2YzYyLjI4LjEwMQ
         if (tMs < DURATION) rafId = requestAnimationFrame(frame);
         else {
           applyChromeExit(DURATION); mainScroll.style.filter = ''; backdropVeil.style.opacity = '0';
-          for (const k of REL_KEYS) { mainRelEls[k].style.opacity = ''; threadRelEls[k].style.transform = ''; threadRelEls[k].style.opacity = '1'; }
+          for (const k of REL_KEYS) { mainRelEls[k].style.opacity = ''; threadRelEls[k].style.transform = ''; threadRelEls[k].style.opacity = '1'; threadRelEls[k].style.filter = ''; }
           mainScroll.classList.remove('locked'); mainScroll.scrollTop = savedMainScrollTop;
           threadScroll.classList.remove('active', 'animating');
           mode = 'normal'; setPhase('', '原对话 · 可滑动'); rafId = null;
