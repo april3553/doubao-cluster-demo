@@ -76,13 +76,39 @@
     font-weight: 400;
   }
   .outer-quote.right-align {
-    padding: 3px 2px 3px 6px;
-    max-width: 332px;
+    padding: 3px 2px;
+    max-width: 100%;
+  }
+  .outer-quote-quoted {
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+    flex: 1;
   }
   .outer-quote-text {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    min-width: 0;
+  }
+  .outer-quote-end {
+    flex-shrink: 0;
+  }
+  .bubble-match-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    width: fit-content;
+    max-width: 89%;
+  }
+  .bubble-match-wrap .outer-quote {
+    width: 0;
+    min-width: 100%;
+    max-width: 100%;
+  }
+  .bubble-match-wrap .user-bubble {
+    max-width: 100%;
+    white-space: nowrap;
   }
   .outer-quote-trigger {
     cursor: pointer;
@@ -417,9 +443,9 @@
               <div class="msg-row ai"><div class="ai-card img-card"><div class="img-caption">以下是为你生成的图片：</div><img class="portrait-img" data-img="portrait" alt="生成的女生侧头看镜头图片" draggable="false" /></div></div>
               <div class="msg-row time-row" data-d1-main="m5_time"><span class="timestamp">今天 9:00</span></div>
               <div class="msg-row user">
-                <div class="bubble-stack right">
+                <div class="bubble-match-wrap">
                   <div class="outer-quote right-align outer-quote-trigger hint-pulse" id="d1-quote-trigger" role="button" tabindex="0">
-                    <svg class="outer-reply-arrow" width="13" height="13" viewBox="0 0 16 16" fill="none" style="flex-shrink:0;"><path d="M3 2.8V7.2C3 8.97 4.43 10.4 6.2 10.4H13.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M10.2 7.4L13.3 10.4L10.2 13.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="outer-quote-text">“你最近不舒服，可能跟季节有关系，秋季温差大...”</span>
+                    <svg class="outer-reply-arrow" width="13" height="13" viewBox="0 0 16 16" fill="none" style="flex-shrink:0;"><path d="M3 2.8V7.2C3 8.97 4.43 10.4 6.2 10.4H13.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M10.2 7.4L13.3 10.4L10.2 13.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="outer-quote-text">“你最近不舒服，可能跟季节有关系，秋...”</span>
                   </div>
                   <div class="user-bubble" data-d1-main="m5" id="d1-main-m5-bubble">鼻炎持续了两个月，最近又开始了</div>
                 </div>
