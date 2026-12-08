@@ -258,7 +258,16 @@
   .quote-bar { width: 2px; height: 13px; border-radius: 1px; background: rgba(255, 255, 255, 0.55); flex-shrink: 0; }
   .quote-text { font-size: 13.5px; line-height: 20px; color: var(--blue-quote); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .bubble-main-text { font-size: 16px; line-height: 1.45; color: #FFFFFF; }
-  #d1-thread-m5-bubble { max-width: 91%; overflow: hidden; will-change: width; }
+  /* Foreground crisp exit clone for seamless zero-pop M5 handoff (above frosted veil, below header/bottom fade) */
+  .d1-exit-ghost {
+    position: absolute;
+    right: 16px;
+    z-index: 27;
+    display: none;
+    pointer-events: none;
+    will-change: transform, opacity, filter;
+  }
+  .d1-exit-ghost .user-bubble { max-width: none; }
   #d1-thread-m5-quote { display: none; align-items: center; gap: 7px; overflow: hidden; height: 0; margin-bottom: 0; opacity: 0; will-change: height, opacity, margin-bottom; }
 
   .ai-card { background: var(--ai-bg); color: var(--text-main); border-radius: 18px; padding: 15px 16px; font-size: 15.5px; line-height: 1.66; width: 100%; word-break: break-word; }
@@ -576,6 +585,15 @@
             </div>
                 </div>
               </div>
+            </div>
+          </div>
+
+          <div class="d1-exit-ghost" id="d1-exit-orig-m5">
+            <div class="user-bubble has-quote">
+              <div class="quote-trigger" style="pointer-events:none;">
+                <span class="quote-bar"></span><span class="quote-text">你最近不舒服，可能跟季节有关系，秋季温差大...</span>
+              </div>
+              <div class="bubble-main-text">鼻炎持续了两个月，最近又开始了</div>
             </div>
           </div>
 
@@ -1112,6 +1130,7 @@ window.__ASSETS = {"portrait":"data:image/jpeg;base64,/9j//gAQTGF2YzYyLjI4LjEwMQ
     const mainM5Bubble = document.getElementById('d1-main-m5-bubble');
     const threadM5Bubble = document.getElementById('d1-thread-m5-bubble');
     const threadM5Quote = document.getElementById('d1-thread-m5-quote');
+    const exitOrigM5 = document.getElementById('d1-exit-orig-m5');
     const phaseBadge = document.getElementById('d1-phase-badge');
     const phaseText = document.getElementById('d1-phase-text');
     const btnToggle = document.getElementById('d1-btn-toggle');
@@ -1255,13 +1274,26 @@ window.__ASSETS = {"portrait":"data:image/jpeg;base64,/9j//gAQTGF2YzYyLjI4LjEwMQ
       const s = getScale(phone), phoneRect = phone.getBoundingClientRect();
       const fromRects = Object.fromEntries(REL_KEYS.map(k => [k, threadRelEls[k].getBoundingClientRect()]));
       const toRects = Object.fromEntries(REL_KEYS.map(k => [k, mainRelEls[k].getBoundingClientRect()]));
+      const mainM5Rect = mainM5Bubble.getBoundingClientRect();
 
+      // Position crisp foreground original quoted bubble at exact 0.00px target coordinate ABOVE frosted veil!
+      const targetTopLocal = (mainM5Rect.top - phoneRect.top) / s;
+      const targetWLocal = mainM5Rect.width / s;
       const m5DyRaw = (toRects.m5.bottom - fromRects.m5.bottom) / s;
       const m5Scrolled = Math.abs(m5DyRaw) > 6;
+      const origStartOffsetY = m5Scrolled ? Math.max(-420, Math.min(420, -m5DyRaw)) : 10;
+
+      exitOrigM5.style.top = `${targetTopLocal.toFixed(2)}px`;
+      exitOrigM5.firstElementChild.style.width = `${targetWLocal.toFixed(2)}px`;
+      exitOrigM5.style.display = 'block';
+      exitOrigM5.style.opacity = '0';
+      exitOrigM5.style.filter = 'blur(2.5px)';
+      exitOrigM5.style.transform = `translate3d(0, ${origStartOffsetY.toFixed(2)}px, 0)`;
+
       const deltas = {};
       for (const k of REL_KEYS) {
         let dy = k === 'm5'
-          ? (m5Scrolled ? m5DyRaw : -6)
+          ? (m5Scrolled ? m5DyRaw : -8)
           : (toRects[k].top - fromRects[k].top) / s;
         const vis = toRects[k].bottom > phoneRect.top - 40 * s && toRects[k].top < phoneRect.bottom + 40 * s;
         if (!vis) dy = Math.max(-640, Math.min(640, dy));
@@ -1274,26 +1306,31 @@ window.__ASSETS = {"portrait":"data:image/jpeg;base64,/9j//gAQTGF2YzYyLjI4LjEwMQ
         if (tMs >= 80 && tMs <= 265) setPhase('mid', '还原 · 蒙层 & 按钮形变');
         else if (tMs > 265) setPhase('', '原对话 · 回到原位');
 
-        // Keep mainM5 visible at opacity:1 inside #main-scroll so it un-blurs seamlessly into focus (cinema rack-focus!)
-        // Hide other related slots while flying so there are zero duplicates behind m6/m5_time
-        const origHideOp = (1 - easeOutQuart(subProgress(tMs, 0, 90))).toFixed(3);
-        for (const k of REL_KEYS) {
-          if (k === 'm5') mainRelEls.m5.style.opacity = '1';
-          else mainRelEls[k].style.opacity = origHideOp;
-        }
+        // Hide ALL original related slots inside blurring #main-scroll so ZERO blurry ghost or late pop occurs!
+        const origHideOp = (1 - easeOutQuart(subProgress(tMs, 0, 75))).toFixed(3);
+        for (const k of REL_KEYS) mainRelEls[k].style.opacity = origHideOp;
+
         applyChromeExit(tMs);
 
-        // Gently rack threadM5 out of focus into the sharpening mainM5 underneath (zero double-vision, zero abrupt pop!)
-        const pM5Out = smootherstep(subProgress(tMs, m5Scrolled ? 120 : 45, m5Scrolled ? 340 : 265));
-        threadRelEls.m5.style.opacity = (1 - pM5Out).toFixed(3);
-        threadRelEls.m5.style.filter = `blur(${(5 * pM5Out).toFixed(2)}px)`;
+        // Foreground compact M5 gently glides out & softens while crisp foreground original M5 glides in (zero fog hole!)
+        const pCompactOut = smootherstep(subProgress(tMs, 10, 210));
+        threadRelEls.m5.style.opacity = (1 - pCompactOut).toFixed(3);
+        threadRelEls.m5.style.filter = `blur(${(3 * pCompactOut).toFixed(2)}px)`;
+
+        const pOrigIn = easeOutQuart(subProgress(tMs, 55, 285));
+        exitOrigM5.style.opacity = pOrigIn.toFixed(3);
+        exitOrigM5.style.filter = `blur(${(2.5 * (1 - pOrigIn)).toFixed(2)}px)`;
+        exitOrigM5.style.transform = `translate3d(0, ${(origStartOffsetY * (1 - pPos)).toFixed(2)}px, 0)`;
+
         for (const k of REL_KEYS) {
           const y = deltas[k] * pPos;
           threadRelEls[k].style.transform = `translate3d(0, ${y.toFixed(2)}px, 0)`;
         }
         if (tMs < DURATION) rafId = requestAnimationFrame(frame);
         else {
+          // 0.00px atomic single-frame handoff: exitOrigM5 -> mainRelEls.m5!
           applyChromeExit(DURATION); mainScroll.style.filter = ''; backdropVeil.style.opacity = '0';
+          exitOrigM5.style.display = 'none'; exitOrigM5.style.transform = ''; exitOrigM5.style.filter = ''; exitOrigM5.style.opacity = '0';
           for (const k of REL_KEYS) { mainRelEls[k].style.opacity = ''; threadRelEls[k].style.transform = ''; threadRelEls[k].style.opacity = '1'; threadRelEls[k].style.filter = ''; }
           mainScroll.classList.remove('locked'); mainScroll.scrollTop = savedMainScrollTop;
           threadScroll.classList.remove('active', 'animating');
