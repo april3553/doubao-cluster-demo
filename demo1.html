@@ -1,0 +1,1738 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>豆包引用聚合动效 Demo</title>
+<style>
+  *, *::before, *::after {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :root {
+    --phone-w: 402px;
+    --phone-h: 872px;
+    --blue: #0066FF;
+    --blue-quote: #99C2FF;
+    --ai-bg: #F7F7F7;
+    --text-main: #18191C;
+    --text-sub: #8E929B;
+    --action-bg: #EBF2FE;
+    --action-fg: #1677FF;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
+    color: var(--text-main);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 16px 0 20px;
+    user-select: none;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Studio stage layout */
+  .stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+  }
+
+  /* iPhone 16 Pro Outer Bezel Frame (prevents WebKit backdrop-filter/filter corner bleed) */
+  .phone-frame {
+    position: relative;
+    padding: 10px;
+    border-radius: 60px;
+    background: #1C1D20;
+    box-shadow:
+      0 0 0 1.5px #383A40,
+      0 28px 70px rgba(15, 23, 42, 0.24),
+      0 8px 24px rgba(15, 23, 42, 0.12);
+  }
+
+  /* Inner Clipped Screen */
+  .phone-shell {
+    position: relative;
+    width: var(--phone-w);
+    height: var(--phone-h);
+    border-radius: 50px;
+    background: #FFFFFF;
+    overflow: hidden;
+    isolation: isolate;
+    clip-path: inset(0 round 50px);
+    -webkit-clip-path: inset(0 round 50px);
+    -webkit-mask-image: -webkit-radial-gradient(white, black);
+    transform: translateZ(0);
+  }
+
+  @media (max-width: 440px) {
+    body { padding: 0; }
+    .phone-frame {
+      padding: 0;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+      width: 100%;
+    }
+    .phone-shell {
+      width: 100%;
+      height: 812px;
+      border-radius: 0;
+      clip-path: none;
+      -webkit-clip-path: none;
+      -webkit-mask-image: none;
+    }
+    .studio-bar { display: none; }
+  }
+
+  /* ==================== STATUS BAR ==================== */
+  .status-bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 50px;
+    padding: 14px 26px 0 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 60;
+    pointer-events: none;
+    color: #000000;
+  }
+  .status-time {
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: -0.3px;
+    font-variant-numeric: tabular-nums;
+  }
+  .status-icons {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* ==================== TOP PROGRESSIVE BLUR MASK ==================== */
+  .top-blur-veil {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 118px;
+    border-radius: 50px 50px 0 0;
+    z-index: 35;
+    pointer-events: none;
+    backdrop-filter: blur(20px) saturate(1.1);
+    -webkit-backdrop-filter: blur(20px) saturate(1.1);
+    background: linear-gradient(
+      to bottom,
+      rgba(255, 255, 255, 0.92) 0%,
+      rgba(255, 255, 255, 0.72) 52%,
+      rgba(255, 255, 255, 0.25) 80%,
+      rgba(255, 255, 255, 0) 100%
+    );
+    mask-image: linear-gradient(to bottom, #000 0%, #000 58%, rgba(0,0,0,0.45) 82%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 58%, rgba(0,0,0,0.45) 82%, transparent 100%);
+  }
+
+  /* ==================== TOP NAVIGATION BAR ==================== */
+  .nav-bar {
+    position: absolute;
+    top: 52px;
+    left: 0;
+    right: 0;
+    height: 44px;
+    z-index: 55;
+    pointer-events: none;
+  }
+
+  .glass-pill {
+    position: absolute;
+    top: 0;
+    height: 44px;
+    border-radius: 22px;
+    background: rgba(255, 255, 255, 0.78);
+    backdrop-filter: blur(22px) saturate(1.25);
+    -webkit-backdrop-filter: blur(22px) saturate(1.25);
+    border: 0.5px solid rgba(0, 0, 0, 0.06);
+    box-shadow:
+      0 3px 14px rgba(0, 0, 0, 0.07),
+      0 1px 2px rgba(0, 0, 0, 0.03),
+      inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: auto;
+  }
+
+  #nav-left {
+    left: 14px;
+    width: 92px;
+    gap: 18px;
+    will-change: opacity, filter, transform;
+  }
+
+  #nav-center {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    pointer-events: none;
+    will-change: opacity, filter, transform;
+  }
+  .nav-title-row {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    font-size: 16.5px;
+    font-weight: 600;
+    color: #141518;
+    line-height: 1.25;
+  }
+  .nav-title-chevron {
+    color: #B4B8C0;
+    font-size: 15px;
+    font-weight: 500;
+    margin-top: -1px;
+  }
+  .nav-subtitle {
+    font-size: 10.5px;
+    color: #8E929B;
+    line-height: 1.25;
+    margin-top: 1px;
+    white-space: nowrap;
+  }
+
+  /* Right morphing pill: width 92px <-> 44px right-anchored */
+  #nav-right {
+    right: 14px;
+    width: 92px;
+    overflow: hidden;
+    cursor: pointer;
+    will-change: width, box-shadow;
+    transition: background-color 0.15s ease;
+  }
+  #nav-right:active {
+    background: rgba(242, 244, 248, 0.92);
+  }
+  .nav-right-layer {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    will-change: opacity, filter, transform;
+  }
+  #nav-right-normal {
+    gap: 17px;
+  }
+  #nav-right-close {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* ==================== SCROLL LAYERS ==================== */
+  .scroll-layer {
+    position: absolute;
+    inset: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    cursor: grab;
+  }
+  .scroll-layer::-webkit-scrollbar { display: none; }
+  .scroll-layer.dragging { cursor: grabbing; }
+
+  /* Layer 1: Original Full Conversation (图1 / 图2) */
+  #main-scroll {
+    z-index: 10;
+    background: #FFFFFF;
+    border-radius: 50px;
+    will-change: filter;
+  }
+  #main-scroll.locked {
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .chat-content {
+    padding: 106px 16px 218px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-height: 100%;
+  }
+
+  /* Layer 2: Frosted White Veil (图4) */
+  #backdrop-veil {
+    position: absolute;
+    inset: 0;
+    border-radius: 50px;
+    z-index: 20;
+    background: rgba(255, 255, 255, 0.85);
+    opacity: 0;
+    pointer-events: none;
+    will-change: opacity;
+  }
+
+  /* Layer 3: Aggregated Thread Scroll Layer (图3 / 图5) */
+  #thread-scroll {
+    z-index: 25;
+    background: transparent;
+    border-radius: 50px;
+    display: none;
+    pointer-events: none;
+  }
+  #thread-scroll.active {
+    display: block;
+    pointer-events: auto;
+  }
+  #thread-scroll.animating {
+    overflow: hidden;
+  }
+
+  .thread-content {
+    padding: 102px 16px 124px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-height: calc(100% + 1px);
+  }
+
+  /* ==================== MESSAGE COMPONENTS ==================== */
+  .msg-row {
+    display: flex;
+    width: 100%;
+    will-change: transform, opacity;
+  }
+  .msg-row.user {
+    justify-content: flex-end;
+  }
+  .msg-row.ai {
+    justify-content: flex-start;
+  }
+  .msg-row.time-row {
+    justify-content: center;
+    margin: 4px 0 -2px;
+  }
+  .timestamp {
+    font-size: 12px;
+    color: #9A9EA6;
+    line-height: 1.3;
+    letter-spacing: 0.1px;
+  }
+
+  /* User Blue Bubble */
+  .user-bubble {
+    background: var(--blue);
+    color: #FFFFFF;
+    border-radius: 18px;
+    padding: 11px 16px;
+    font-size: 16px;
+    line-height: 1.45;
+    font-weight: 400;
+    max-width: 89%;
+    word-break: break-word;
+    box-shadow: 0 1px 2px rgba(0, 102, 255, 0.08);
+  }
+
+  /* Quoted User Bubble (in Main Chat) */
+  .user-bubble.has-quote {
+    padding: 11px 16px;
+    width: 344px;
+    max-width: 91%;
+  }
+
+  .quote-trigger {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    height: 20px;
+    padding: 3px 8px 3px 4px;
+    margin: -3px -8px 3px -4px;
+    box-sizing: content-box;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: background-color 0.16s ease;
+    position: relative;
+  }
+  .quote-trigger:hover {
+    background: rgba(255, 255, 255, 0.12);
+  }
+  .quote-trigger:active {
+    background: rgba(255, 255, 255, 0.22);
+  }
+
+  .quote-bar {
+    width: 2px;
+    height: 13px;
+    border-radius: 1px;
+    background: rgba(255, 255, 255, 0.55);
+    flex-shrink: 0;
+  }
+  .quote-text {
+    font-size: 13.5px;
+    line-height: 20px;
+    color: var(--blue-quote);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .bubble-main-text {
+    font-size: 16px;
+    line-height: 1.45;
+    color: #FFFFFF;
+  }
+
+  /* Collapsible quote inside Thread's M5 for 0.00px seamless morph */
+  #thread-m5-bubble {
+    max-width: 91%;
+    overflow: hidden;
+    will-change: width;
+  }
+  #thread-m5-quote {
+    display: none;
+    align-items: center;
+    gap: 7px;
+    overflow: hidden;
+    height: 0;
+    margin-bottom: 0;
+    opacity: 0;
+    will-change: height, opacity, margin-bottom;
+  }
+
+  /* AI Grey Card */
+  .ai-card {
+    background: var(--ai-bg);
+    color: var(--text-main);
+    border-radius: 18px;
+    padding: 15px 16px;
+    font-size: 15.5px;
+    line-height: 1.66;
+    width: 100%;
+    word-break: break-word;
+  }
+  .ai-card p {
+    margin: 0 0 14px;
+  }
+  .ai-card p:last-child {
+    margin-bottom: 0;
+  }
+
+  /* Portrait Image Card */
+  .ai-card.img-card {
+    width: 314px;
+    max-width: 85%;
+    padding: 13px 13px 13px;
+  }
+  .ai-card.img-card .img-caption {
+    font-size: 15.5px;
+    line-height: 1.45;
+    margin: 0 0 11px 2px;
+    color: var(--text-main);
+  }
+  .portrait-img {
+    width: 100%;
+    display: block;
+    border-radius: 13px;
+    pointer-events: none;
+  }
+
+  /* Bullet List inside M6 */
+  .ai-bullets {
+    margin: 10px 0 0;
+    padding: 0 0 0 17px;
+    list-style: disc;
+  }
+  .ai-bullets li {
+    margin-bottom: 12px;
+    padding-left: 2px;
+    line-height: 1.64;
+  }
+  .ai-bullets li:last-child {
+    margin-bottom: 0;
+  }
+  .ai-bullets li::marker {
+    color: #18191C;
+    font-size: 12px;
+  }
+
+  /* AI Action Toolbar inside M6 */
+  .ai-actions {
+    margin-top: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .ai-actions-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .action-btn {
+    width: 33px;
+    height: 30px;
+    border-radius: 9px;
+    background: var(--action-bg);
+    color: var(--action-fg);
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+    transition: transform 0.14s ease, background-color 0.14s ease;
+  }
+  .action-btn:active {
+    transform: scale(0.92);
+    background: #DCE8FD;
+  }
+
+  /* ==================== BOTTOM CHROME ==================== */
+  .bottom-fade {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 198px;
+    border-radius: 0 0 50px 50px;
+    z-index: 32;
+    pointer-events: none;
+    background: linear-gradient(
+      to top,
+      rgba(255, 255, 255, 1) 0%,
+      rgba(255, 255, 255, 1) 83%,
+      rgba(255, 255, 255, 0.85) 92%,
+      rgba(255, 255, 255, 0) 100%
+    );
+    will-change: height;
+  }
+
+  /* Quick Chips (Normal view only) */
+  #quick-chips {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 142px;
+    z-index: 42;
+    padding: 0 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    will-change: opacity, transform;
+  }
+  #quick-chips::-webkit-scrollbar { display: none; }
+  .chip {
+    flex-shrink: 0;
+    height: 35px;
+    padding: 0 12px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.94);
+    border: 0.5px solid rgba(0, 0, 0, 0.08);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.03);
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 13.5px;
+    font-weight: 500;
+    color: #202226;
+    cursor: pointer;
+  }
+  .chip .chevron {
+    color: #B4B8C0;
+    font-size: 13px;
+    margin-left: 1px;
+  }
+
+  /* Shared Floating Input Bar (glides bottom: 82px <-> 22px) */
+  #input-pill-wrap {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 82px;
+    z-index: 45;
+    will-change: transform;
+  }
+  .input-pill-bar {
+    height: 48px;
+    border-radius: 24px;
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 0.5px solid rgba(0, 0, 0, 0.07);
+    box-shadow:
+      0 3px 16px rgba(0, 0, 0, 0.06),
+      0 1px 2px rgba(0, 0, 0, 0.02);
+    padding: 0 12px 0 15px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .input-placeholder {
+    flex: 1;
+    font-size: 15.5px;
+    color: #A4A8B2;
+    letter-spacing: 0.1px;
+  }
+  .input-right-icons {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #141518;
+  }
+
+  /* Bottom Tab Bar (Normal view only) */
+  #tab-bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 14px;
+    height: 60px;
+    z-index: 42;
+    padding: 6px 10px 0;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-around;
+    will-change: opacity, transform;
+  }
+  .tab-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    width: 64px;
+    color: #1C1D20;
+    font-size: 10.5px;
+    font-weight: 500;
+  }
+  .tab-item.active {
+    color: #141518;
+    font-weight: 600;
+  }
+  .tab-avatar {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    object-fit: cover;
+    display: block;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  }
+  .tab-icon-wrap {
+    width: 26px;
+    height: 26px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Home Indicator */
+  .home-indicator {
+    position: absolute;
+    bottom: 7px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 134px;
+    height: 5px;
+    border-radius: 3px;
+    background: rgba(0, 0, 0, 0.85);
+    z-index: 60;
+    pointer-events: none;
+  }
+
+  /* Subtle Pulse Hint on Quote Area (stops after first click) */
+  @keyframes quoteBreath {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0); }
+    50% { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.28); }
+  }
+  .quote-trigger.hint-pulse {
+    animation: quoteBreath 2.4s ease-in-out infinite;
+  }
+
+  /* ==================== EXTERNAL STUDIO CONTROL BAR ==================== */
+  .studio-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    background: rgba(255, 255, 255, 0.84);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(15, 23, 42, 0.08);
+    border-radius: 16px;
+    padding: 8px 14px;
+    box-shadow: 0 6px 24px rgba(15, 23, 42, 0.07);
+    font-size: 12.5px;
+    color: #334155;
+  }
+  .studio-group {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    background: #F1F5F9;
+    padding: 3px;
+    border-radius: 10px;
+  }
+  .studio-btn {
+    border: none;
+    background: transparent;
+    color: #475569;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 5px 10px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    font-family: inherit;
+  }
+  .studio-btn:hover { color: #0F172A; background: rgba(255,255,255,0.6); }
+  .studio-btn.active {
+    background: #FFFFFF;
+    color: #0066FF;
+    font-weight: 600;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+  }
+  .studio-action {
+    border: 1px solid rgba(15, 23, 42, 0.1);
+    background: #FFFFFF;
+    color: #1E293B;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 6px 11px;
+    border-radius: 9px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    font-family: inherit;
+  }
+  .studio-action:hover { background: #F8FAFC; border-color: rgba(0, 102, 255, 0.35); color: #0066FF; }
+  .studio-action:active { transform: scale(0.97); }
+  .phase-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 9px;
+    background: #EFF6FF;
+    color: #1D4ED8;
+    font-weight: 600;
+    font-size: 12px;
+    min-width: 152px;
+    justify-content: center;
+  }
+  .phase-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #0066FF;
+  }
+  .phase-badge.mid { background: #FEF3C7; color: #B45309; }
+  .phase-badge.mid .phase-dot { background: #F59E0B; }
+  .phase-badge.clustered { background: #ECFDF5; color: #047857; }
+  .phase-badge.clustered .phase-dot { background: #10B981; }
+  .studio-hint {
+    font-size: 12px;
+    color: #64748B;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+
+<div class="stage">
+  <div class="phone-frame">
+  <div class="phone-shell" id="phone">
+
+    <!-- iOS Status Bar -->
+    <div class="status-bar">
+      <div class="status-time">9:41</div>
+      <div class="status-icons">
+        <!-- Cellular Signal -->
+        <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor">
+          <rect x="0.5" y="7.5" width="3" height="4.5" rx="1"/>
+          <rect x="5" y="5.5" width="3" height="6.5" rx="1"/>
+          <rect x="9.5" y="3" width="3" height="9" rx="1"/>
+          <rect x="14" y="0.5" width="3" height="11.5" rx="1"/>
+        </svg>
+        <!-- Wi-Fi -->
+        <svg width="16" height="12" viewBox="0 0 16 12" fill="none">
+          <path d="M8 9.6C8.77 9.6 9.4 10.23 9.4 11C9.4 11.77 8.77 12.4 8 12.4C7.23 12.4 6.6 11.77 6.6 11C6.6 10.23 7.23 9.6 8 9.6Z" fill="currentColor" transform="translate(0,-0.6)"/>
+          <path d="M4.9 7.8C5.75 7.05 6.83 6.6 8 6.6C9.17 6.6 10.25 7.05 11.1 7.8" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/>
+          <path d="M2.6 5.4C4.05 4.1 5.93 3.3 8 3.3C10.07 3.3 11.95 4.1 13.4 5.4" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/>
+          <path d="M0.6 3.0C2.65 1.15 5.2 0.1 8 0.1C10.8 0.1 13.35 1.15 15.4 3.0" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/>
+        </svg>
+        <!-- Battery -->
+        <svg width="26" height="13" viewBox="0 0 26 13" fill="none">
+          <rect x="0.75" y="1" width="21.5" height="11" rx="3.2" stroke="currentColor" stroke-opacity="0.38" stroke-width="1.1"/>
+          <rect x="2.4" y="2.65" width="18.2" height="7.7" rx="1.8" fill="currentColor"/>
+          <path d="M23.5 4.5V8.5C24.4 8.2 25 7.4 25 6.5C25 5.6 24.4 4.8 23.5 4.5Z" fill="currentColor" fill-opacity="0.45"/>
+        </svg>
+      </div>
+    </div>
+
+    <!-- Top Progressive Blur Header Backdrop -->
+    <div class="top-blur-veil" id="top-blur-veil"></div>
+
+    <!-- Top Navigation Bar -->
+    <div class="nav-bar">
+      <!-- Left Glass Pill [= ✎] -->
+      <div class="glass-pill" id="nav-left">
+        <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
+          <path d="M3.5 7H16.5" stroke="#18191C" stroke-width="2" stroke-linecap="round"/>
+          <path d="M3.5 13H16.5" stroke="#18191C" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <svg width="19" height="19" viewBox="0 0 22 22" fill="none">
+          <path d="M12.5 3.5H6.5C4.84 3.5 3.5 4.84 3.5 6.5V15.5C3.5 17.16 4.84 18.5 6.5 18.5H15.5C17.16 18.5 18.5 17.16 18.5 15.5V9.5" stroke="#18191C" stroke-width="1.85" stroke-linecap="round"/>
+          <path d="M16.8 3.2C17.4 2.6 18.35 2.6 18.95 3.2C19.55 3.8 19.55 4.75 18.95 5.35L11.5 12.8L8.8 13.4L9.4 10.7L16.8 3.2Z" stroke="#18191C" stroke-width="1.8" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <!-- Center Title -->
+      <div id="nav-center">
+        <div class="nav-title-row">
+          <span>豆包</span>
+          <span class="nav-title-chevron">›</span>
+        </div>
+        <div class="nav-subtitle">AI 生成可能有误 请核实</div>
+      </div>
+
+      <!-- Right Morphing Pill: [📞 🔊] <-> [×] -->
+      <div class="glass-pill" id="nav-right" role="button" aria-label="关闭聚合视图">
+        <div class="nav-right-layer" id="nav-right-normal">
+          <!-- Phone -->
+          <svg width="19" height="19" viewBox="0 0 22 22" fill="none">
+            <path d="M6.4 3.6C6.9 3.1 7.7 3.2 8.1 3.75L9.7 6.0C10.05 6.5 10.0 7.2 9.55 7.65L8.4 8.8C9.25 10.65 10.75 12.15 12.6 13.0L13.75 11.85C14.2 11.4 14.9 11.35 15.4 11.7L17.65 13.3C18.2 13.7 18.3 14.5 17.8 15.0L16.7 16.1C15.7 17.1 14.2 17.45 12.85 16.95C9.2 15.6 6.4 12.8 5.05 9.15C4.55 7.8 4.9 6.3 5.9 5.3L6.4 3.6Z" stroke="#18191C" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <!-- Blue Speaker -->
+          <svg width="20" height="20" viewBox="0 0 22 22" fill="none">
+            <path d="M3.5 8.8C3.5 8.1 4.05 7.5 4.8 7.5H7.5L11.8 4.1C12.45 3.6 13.4 4.05 13.4 4.9V17.1C13.4 17.95 12.45 18.4 11.8 17.9L7.5 14.5H4.8C4.05 14.5 3.5 13.9 3.5 13.2V8.8Z" fill="#0066FF"/>
+            <path d="M16.1 8.1C17.05 9.15 17.05 12.85 16.1 13.9" stroke="#0066FF" stroke-width="2" stroke-linecap="round"/>
+            <path d="M18.4 5.8C20.2 8.2 20.2 13.8 18.4 16.2" stroke="#0066FF" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="nav-right-layer" id="nav-right-close">
+          <!-- Close × -->
+          <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
+            <path d="M4.5 4.5L15.5 15.5M15.5 4.5L4.5 15.5" stroke="#18191C" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== LAYER 1: MAIN FULL CONVERSATION (图1 / 图2) ==================== -->
+    <div class="scroll-layer" id="main-scroll">
+      <div class="chat-content" id="main-chat-content">
+
+        <div class="msg-row time-row" data-main-rel="m1_time">
+          <span class="timestamp">今天8:45</span>
+        </div>
+
+        <div class="msg-row user" data-main-rel="m1">
+          <div class="user-bubble">我感觉鼻子不太舒服</div>
+        </div>
+
+        <div class="msg-row ai" data-main-rel="m2">
+          <div class="ai-card">
+            <p>你最近不舒服，可能跟季节有关系，秋季温差大、空气干燥，很容易诱发鼻炎反复。</p>
+            <p>换季真的太折磨鼻子了，反复鼻塞发痒，试了生理盐水洗鼻、尽量避开尘螨和冷空气，慢慢调理中。提醒同样被鼻炎困扰的朋友：别用力擤鼻子，鼻喷要坚持规范用，好好照顾自己的鼻腔。</p>
+          </div>
+        </div>
+
+        <div class="msg-row user" data-main-unrelated="m3">
+          <div class="user-bubble">帮我生成一张女生侧头看这镜头的图片</div>
+        </div>
+
+        <div class="msg-row ai" data-main-unrelated="m4">
+          <div class="ai-card img-card">
+            <div class="img-caption">以下是为你生成的图片：</div>
+            <img class="portrait-img" src="data:image/jpeg;base64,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" alt="生成的女生侧头看镜头图片" draggable="false" />
+          </div>
+        </div>
+
+        <div class="msg-row time-row" data-main-rel="m5_time">
+          <span class="timestamp">今天 9:00</span>
+        </div>
+
+        <div class="msg-row user" data-main-rel="m5">
+          <div class="user-bubble has-quote" id="main-m5-bubble">
+            <div class="quote-trigger hint-pulse" id="quote-trigger" role="button" tabindex="0" aria-label="点击聚合相关消息">
+              <span class="quote-bar"></span>
+              <span class="quote-text">你最近不舒服，可能跟季节有关系，秋季温差大...</span>
+            </div>
+            <div class="bubble-main-text">鼻炎持续了两个月，最近又开始了</div>
+          </div>
+        </div>
+
+        <div class="msg-row ai" data-main-rel="m6">
+          <div class="ai-card">
+            <p style="margin-bottom:10px;">鼻炎日常主要注意这些：</p>
+            <ul class="ai-bullets">
+              <li>避开诱因：留意是否与花粉、尘螨、宠物、霉菌、烟味、冷空气有关。花粉季外出戴口罩，回家洗脸换衣；卧室勤除尘、洗晒床品。</li>
+              <li>生理盐水洗鼻：可缓解鼻塞和分泌物。使用正规洗鼻盐，并配合蒸馏水、无菌水或煮沸后冷却的水；器具每次洗净晾干。</li>
+              <li>不要抠鼻或用力擤鼻：左右鼻孔交替轻擤，以免出血或引起耳部不适。</li>
+              <li>鼻喷药方法要正确：先轻擤鼻，喷头朝鼻腔外侧、避开鼻中隔，轻轻吸气。激素类鼻喷剂通常需要规律使用几天才明显起效，不是随喷随通。</li>
+              <li>慎用快速通鼻喷剂：含羟甲唑啉、赛洛唑啉等减充血剂连续使用通常不宜超过3天，否则可能出现反跳性鼻塞。高血压、心脏病、青光眼、甲亢或孕期，用前先咨询医生或药师。</li>
+            </ul>
+            <div class="ai-actions">
+              <div class="ai-actions-left">
+                <button class="action-btn" title="复制" aria-label="复制">
+                  <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
+                    <rect x="7" y="7" width="9" height="9.5" rx="2" stroke="currentColor" stroke-width="1.6"/>
+                    <path d="M13 7V5.5C13 4.4 12.1 3.5 11 3.5H5.5C4.4 3.5 3.5 4.4 3.5 5.5V11C3.5 12.1 4.4 13 5.5 13H7" stroke="currentColor" stroke-width="1.6"/>
+                  </svg>
+                </button>
+                <button class="action-btn" title="朗读" aria-label="朗读">
+                  <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
+                    <path d="M3.5 8H6.5L10.5 4.8V15.2L6.5 12H3.5C2.95 12 2.5 11.55 2.5 11V9C2.5 8.45 2.95 8 3.5 8Z" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round"/>
+                    <path d="M13.5 7.4C14.5 8.6 14.5 11.4 13.5 12.6" stroke="currentColor" stroke-width="1.55" stroke-linecap="round"/>
+                    <path d="M15.8 5.4C17.5 7.8 17.5 12.2 15.8 14.6" stroke="currentColor" stroke-width="1.55" stroke-linecap="round"/>
+                  </svg>
+                </button>
+                <button class="action-btn" title="有用" aria-label="有用">
+                  <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
+                    <path d="M6.5 9V16H4C3.45 16 3 15.55 3 15V10C3 9.45 3.45 9 4 9H6.5ZM6.5 9L9.8 4.2C10.2 3.6 11.1 3.7 11.35 4.35L11.7 5.3C11.9 5.9 11.8 6.6 11.4 7.1L10.8 8H15.2C16.25 8 17 8.95 16.75 9.98L15.7 14.48C15.5 15.37 14.7 16 13.78 16H6.5" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </button>
+                <button class="action-btn" title="没用" aria-label="没用">
+                  <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
+                    <path d="M13.5 11V4H16C16.55 4 17 4.45 17 5V10C17 10.55 16.55 11 16 11H13.5ZM13.5 11L10.2 15.8C9.8 16.4 8.9 16.3 8.65 15.65L8.3 14.7C8.1 14.1 8.2 13.4 8.6 12.9L9.2 12H4.8C3.75 12 3 11.05 3.25 10.02L4.3 5.52C4.5 4.63 5.3 4 6.22 4H13.5" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </button>
+                <button class="action-btn" title="分享" aria-label="分享">
+                  <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
+                    <path d="M11.8 4.2L16.5 8.8L11.8 13.4V10.5C8.1 10.5 5.4 11.8 3.6 14.5C4.2 10.2 6.8 7.3 11.8 7.1V4.2Z" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round"/>
+                  </svg>
+                </button>
+              </div>
+              <button class="action-btn" title="重新生成" aria-label="重新生成">
+                <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
+                  <path d="M15.6 9.5C15.35 6.55 12.9 4.3 9.95 4.3C7.7 4.3 5.75 5.6 4.85 7.5M4.4 10.5C4.65 13.45 7.1 15.7 10.05 15.7C12.3 15.7 14.25 14.4 15.15 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                  <path d="M14.8 4.4V7.4H11.8" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M5.2 15.6V12.6H8.2" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ==================== LAYER 2: FROSTED GLASS VEIL (图4) ==================== -->
+    <div id="backdrop-veil"></div>
+
+    <!-- ==================== LAYER 3: AGGREGATED THREAD VIEW (图3 / 图5) ==================== -->
+    <div class="scroll-layer" id="thread-scroll">
+      <div class="thread-content" id="thread-content">
+
+        <div class="msg-row time-row" data-thread-rel="m1_time">
+          <span class="timestamp">今天8:45</span>
+        </div>
+
+        <div class="msg-row user" data-thread-rel="m1">
+          <div class="user-bubble">我感觉鼻子不太舒服</div>
+        </div>
+
+        <div class="msg-row ai" data-thread-rel="m2">
+          <div class="ai-card">
+            <p>你最近不舒服，可能跟季节有关系，秋季温差大、空气干燥，很容易诱发鼻炎反复。</p>
+            <p>换季真的太折磨鼻子了，反复鼻塞发痒，试了生理盐水洗鼻、尽量避开尘螨和冷空气，慢慢调理中。提醒同样被鼻炎困扰的朋友：别用力擤鼻子，鼻喷要坚持规范用，好好照顾自己的鼻腔。</p>
+          </div>
+        </div>
+
+        <div class="msg-row time-row" data-thread-rel="m5_time">
+          <span class="timestamp">今天 9:00</span>
+        </div>
+
+        <div class="msg-row user" data-thread-rel="m5">
+          <div class="user-bubble" id="thread-m5-bubble">
+            <div id="thread-m5-quote">
+              <span class="quote-bar"></span>
+              <span class="quote-text">你最近不舒服，可能跟季节有关系，秋季温差大...</span>
+            </div>
+            <div class="bubble-main-text" style="white-space:nowrap;">鼻炎持续了两个月，最近又开始了</div>
+          </div>
+        </div>
+
+        <div class="msg-row ai" data-thread-rel="m6">
+          <div class="ai-card">
+            <p style="margin-bottom:10px;">鼻炎日常主要注意这些：</p>
+            <ul class="ai-bullets">
+              <li>避开诱因：留意是否与花粉、尘螨、宠物、霉菌、烟味、冷空气有关。花粉季外出戴口罩，回家洗脸换衣；卧室勤除尘、洗晒床品。</li>
+              <li>生理盐水洗鼻：可缓解鼻塞和分泌物。使用正规洗鼻盐，并配合蒸馏水、无菌水或煮沸后冷却的水；器具每次洗净晾干。</li>
+              <li>不要抠鼻或用力擤鼻：左右鼻孔交替轻擤，以免出血或引起耳部不适。</li>
+              <li>鼻喷药方法要正确：先轻擤鼻，喷头朝鼻腔外侧、避开鼻中隔，轻轻吸气。激素类鼻喷剂通常需要规律使用几天才明显起效，不是随喷随通。</li>
+              <li>慎用快速通鼻喷剂：含羟甲唑啉、赛洛唑啉等减充血剂连续使用通常不宜超过3天，否则可能出现反跳性鼻塞。高血压、心脏病、青光眼、甲亢或孕期，用前先咨询医生或药师。</li>
+            </ul>
+            <div class="ai-actions">
+              <div class="ai-actions-left">
+                <button class="action-btn" title="复制" aria-label="复制">
+                  <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
+                    <rect x="7" y="7" width="9" height="9.5" rx="2" stroke="currentColor" stroke-width="1.6"/>
+                    <path d="M13 7V5.5C13 4.4 12.1 3.5 11 3.5H5.5C4.4 3.5 3.5 4.4 3.5 5.5V11C3.5 12.1 4.4 13 5.5 13H7" stroke="currentColor" stroke-width="1.6"/>
+                  </svg>
+                </button>
+                <button class="action-btn" title="朗读" aria-label="朗读">
+                  <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
+                    <path d="M3.5 8H6.5L10.5 4.8V15.2L6.5 12H3.5C2.95 12 2.5 11.55 2.5 11V9C2.5 8.45 2.95 8 3.5 8Z" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round"/>
+                    <path d="M13.5 7.4C14.5 8.6 14.5 11.4 13.5 12.6" stroke="currentColor" stroke-width="1.55" stroke-linecap="round"/>
+                    <path d="M15.8 5.4C17.5 7.8 17.5 12.2 15.8 14.6" stroke="currentColor" stroke-width="1.55" stroke-linecap="round"/>
+                  </svg>
+                </button>
+                <button class="action-btn" title="有用" aria-label="有用">
+                  <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
+                    <path d="M6.5 9V16H4C3.45 16 3 15.55 3 15V10C3 9.45 3.45 9 4 9H6.5ZM6.5 9L9.8 4.2C10.2 3.6 11.1 3.7 11.35 4.35L11.7 5.3C11.9 5.9 11.8 6.6 11.4 7.1L10.8 8H15.2C16.25 8 17 8.95 16.75 9.98L15.7 14.48C15.5 15.37 14.7 16 13.78 16H6.5" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </button>
+                <button class="action-btn" title="没用" aria-label="没用">
+                  <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
+                    <path d="M13.5 11V4H16C16.55 4 17 4.45 17 5V10C17 10.55 16.55 11 16 11H13.5ZM13.5 11L10.2 15.8C9.8 16.4 8.9 16.3 8.65 15.65L8.3 14.7C8.1 14.1 8.2 13.4 8.6 12.9L9.2 12H4.8C3.75 12 3 11.05 3.25 10.02L4.3 5.52C4.5 4.63 5.3 4 6.22 4H13.5" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                </button>
+                <button class="action-btn" title="分享" aria-label="分享">
+                  <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
+                    <path d="M11.8 4.2L16.5 8.8L11.8 13.4V10.5C8.1 10.5 5.4 11.8 3.6 14.5C4.2 10.2 6.8 7.3 11.8 7.1V4.2Z" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round"/>
+                  </svg>
+                </button>
+              </div>
+              <button class="action-btn" title="重新生成" aria-label="重新生成">
+                <svg width="16" height="16" viewBox="0 0 20 20" fill="none">
+                  <path d="M15.6 9.5C15.35 6.55 12.9 4.3 9.95 4.3C7.7 4.3 5.75 5.6 4.85 7.5M4.4 10.5C4.65 13.45 7.1 15.7 10.05 15.7C12.3 15.7 14.25 14.4 15.15 12.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                  <path d="M14.8 4.4V7.4H11.8" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M5.2 15.6V12.6H8.2" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- Bottom Fade Backdrop -->
+    <div class="bottom-fade" id="bottom-fade"></div>
+
+    <!-- Quick Chips Row (Normal Mode) -->
+    <div id="quick-chips">
+      <div class="chip">
+        <svg width="15" height="15" viewBox="0 0 18 18" fill="none">
+          <path d="M9 2.5C5.2 2.5 2.2 5.1 2.2 8.4C2.2 10.1 3 11.6 4.3 12.6L3.6 15.3L6.6 13.9C7.35 14.15 8.15 14.3 9 14.3C12.8 14.3 15.8 11.7 15.8 8.4C15.8 5.1 12.8 2.5 9 2.5Z" stroke="#202226" stroke-width="1.5" stroke-linejoin="round"/>
+        </svg>
+        <span>对话</span>
+        <span class="chevron">›</span>
+      </div>
+      <div class="chip">
+        <svg width="15" height="15" viewBox="0 0 18 18" fill="none">
+          <path d="M9 2L10.6 6.8L15.4 8.4L10.6 10L9 14.8L7.4 10L2.6 8.4L7.4 6.8L9 2Z" stroke="#202226" stroke-width="1.45" stroke-linejoin="round"/>
+        </svg>
+        <span>AI 创作</span>
+      </div>
+      <div class="chip">
+        <svg width="15" height="15" viewBox="0 0 18 18" fill="none">
+          <rect x="3" y="3" width="12" height="12" rx="2.5" stroke="#202226" stroke-width="1.45"/>
+          <path d="M6 7H12M6 10H9.5" stroke="#202226" stroke-width="1.45" stroke-linecap="round"/>
+          <circle cx="12" cy="11.5" r="1.7" stroke="#202226" stroke-width="1.35"/>
+        </svg>
+        <span>拍题答疑</span>
+      </div>
+      <div class="chip">
+        <svg width="15" height="15" viewBox="0 0 18 18" fill="none">
+          <path d="M4.2 14.8L7.8 9.2M13.8 14.8L10.2 9.2M3.2 6.8L13.5 3.4L14.8 7.1L4.5 10.5L3.2 6.8Z" stroke="#202226" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>深入研究</span>
+      </div>
+    </div>
+
+    <!-- Shared Floating Input Pill -->
+    <div id="input-pill-wrap">
+      <div class="input-pill-bar">
+        <!-- Camera -->
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+          <path d="M4.5 8.5C4.5 7.4 5.4 6.5 6.5 6.5H8.2L9.4 4.8C9.7 4.3 10.2 4 10.8 4H13.2C13.8 4 14.3 4.3 14.6 4.8L15.8 6.5H17.5C18.6 6.5 19.5 7.4 19.5 8.5V16.8C19.5 17.9 18.6 18.8 17.5 18.8H6.5C5.4 18.8 4.5 17.9 4.5 16.8V8.5Z" stroke="#18191C" stroke-width="1.75" stroke-linejoin="round"/>
+          <circle cx="12" cy="12.5" r="3" stroke="#18191C" stroke-width="1.75"/>
+        </svg>
+        <div class="input-placeholder">发消息或按住说话...</div>
+        <div class="input-right-icons">
+          <!-- Voice Circle -->
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+            <circle cx="12" cy="12" r="9.5" stroke="#18191C" stroke-width="1.75"/>
+            <path d="M8.4 12.2C8.4 12.2 8.4 11.8 8.4 11.8" stroke="#18191C" stroke-width="2.1" stroke-linecap="round"/>
+            <path d="M11.1 9.6C12.2 10.9 12.2 13.1 11.1 14.4" stroke="#18191C" stroke-width="1.7" stroke-linecap="round"/>
+            <path d="M13.8 7.8C15.6 10.1 15.6 13.9 13.8 16.2" stroke="#18191C" stroke-width="1.7" stroke-linecap="round"/>
+          </svg>
+          <!-- Plus Circle -->
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+            <circle cx="12" cy="12" r="9.5" stroke="#18191C" stroke-width="1.75"/>
+            <path d="M12 8V16M8 12H16" stroke="#18191C" stroke-width="1.75" stroke-linecap="round"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Tab Bar (Normal Mode) -->
+    <div id="tab-bar">
+      <div class="tab-item active">
+        <img class="tab-avatar" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimHc4AAAACXBIWXMAAAABAAAAAQBPJcTWAAAAAXNSR0IB2cksfwAAACBjSFJNAAB6JgAAgIQAAPoAAACA6AAAdTAAAOpgAAA6mAAAF3CculE8AAAABGdBTUEAALGPC/xhBQAAEABJREFUeJzNfQecXVWd//feV6f3mkwmM+mFEhJIQkeIBWkiyKI0XXQFLIgCf8ta9rOuq6IiCAoIbGhZIKEovQoSExLSe0+mZXovr977//1+55z73gQQMjOBPfDyZt7cd8uv92NhhMv2+TB15jEz5iw47aTZc+bPr6qZPL2soqqisKS0wnWROdLzHrosi/9R77atfoZ+o+uolwM4zlhd8Z/ey2BHW8vBlqb6pob9e3ZsXvf22+tWvrF855YN2xwnOaJz+g/3C2WVVSXnXHzlpYvOu+TSSdNnz83IRICBkKTrJxPqfbSLge2jO7MI4Mk4EIsMYai/G32dbYhHowTwJBKJBDKyc5GVk4/MnDxk5efJ8fQxRgiLD1xMWCVlZZPKx5VNOm7BvFPOv/SSq4cGEd+9bfOal55esuSZxxcvaWtubDucc35oBBQUleZd9c3vf+eCS6/+enFZdlmcABOPAYMDh/8g77dsH90Q3VFsKIGGvbuwc91K7NuyHl2tjejv7sBAXw8hOQGHIOE6LnyBAMLhLGTn56N62ixMOXoepsxZiKJx448YIoTQ0s5LxBKYcczsBUfP+/mCK669+QdPLbnnjw/c8atbuzpaez7M+T4UAs6+6IoLv/WjX/+6amJpLREjBvpHdvPvtwzge9o7sfHNF7H+zRdQv2sr+nu7RcRY9JSWbZEIslNfos8T0QT6IoPo7Wyl47dh+fNPorhiPE45+wIsPPsS5JSUCZEcycX3F4uqV25+btnXbvjuTz9z4eVX/P4/vnvj80889MQHff+fIiAYCvt++Ku7b/3cZZd/g8XLWAOeRU0gBPR1dGPVC0ux4rllaDqwhx7KFR1jkxyySK5Ylhb8BHVXvdGXXdIDltYR6nj+XntTHR7/0++w8pXn8IVv/AAzF5yKWEyJMzpEjmd9wc/jumP7PMwZDKOyitLaX97z4LL5py76wy9u/rfro9HI+/Li+yKgoKgk75b7nn58wekLFw32j/3N+gJ0zoSLVc8/hVcfuw/1u3fK55YAnaidIGbbWgO7GvBQWtclgLuuBaTdkys3aBGQA/Q9P+p2bcedP/om/uW6m7DwvC8Rd7WjkcRahFg4v7AY4yfPgD8UOCJiisUzi8CLv3zFN6pqpkz73lfOv7iro+09RdJ7IoCBf9fSN16YeeyMBQN9Y3+DTPWdjU147v7fYtVrLxA1JuEPBBXVs5ghBLCMF8tCAKsAb/hALCBL8YNYQWImKXxoPNA1whjs78O9v/oJ6vbsRJwAv3nVPzBESiunoAgLzjobp194GbIKS4UbxnrxfTDs5p+6cBHD8t8uOu3T74WEdyGAxQ5R/lIG/lgqWF7M/n6i/F2rl+PJP/0KdXt3I0CKNJSRRe9BUq5k3ZAwdYh8XLItbQatyH8oiKc9nAE2vxw61nzmEPRJIIH/D4YzQeyPN5//C6bPOQFFlePR39VJf7OwefUKZGWGcco5FyOQXyIU6x4BU5ZhyLBkmF7zhU98OnaIOHoXAn7wy7tuI7Fz1lhTvshgeq15cRleeOgu9PT0kNIqRFZ2DhKkKVnhJumdYe1jm9/H8t0ncj5d1rgijjTlu+bdEsuIXxZxTpIRQsB0SRSFs7Ll/Ls2viMIFZlDSO3t6sCrT3dg346tmL/oPEyeeyodG6Zjx17cMhIYpqRPb/vJt6+4Lv1vwxDwmQsvu5AU+LWDR0DZMhhXP7sEf3vyESQJOOXjJpCIcQkQbRjo6SI96sKvLR1bdIClqF8TvgGKmKBC8UoPGA6wHCF6JG05iJBAr0RM/hYIhhEfGiACsOD3KUvKIUh3kxG/pq0ZW9asxpSjjsUZn78cU487mRA39iYsw5SMmWvf/vsrrz239IFl5nMPAWznf/vHt/x2rK0D8WDpte6VpXjntefIZi9EcVYmutvb0Nq4H0kSOQwUW1s7rHgF8LC09aOEumUpilf40MoZqd9ZQrEEYUQy8lhRO/wfeXLxKClnQqyfJZNGrnCLWEQuIgM9WL/iDezasgGnn3sRzrjoKmSTomZuGKslzirBlsz536x4/YVXjJ/gIeCK6266oWpiWfWYmpo6hLBj5UvYuWYF8ktKiPodslB2kHN1UOzBAClepkzLAN68vJMY218hQghcCyYHShFbWgkLQkyMAhpFdA3HiZFnbYt1xNcS7hJxpfWL1uADJAZfeGwxGvZsx+e/fiPKaqeNqR/B1hH5UtXk0H73dz/9zo/5M0FASfm4kgsu/eq17GSN5WK7u3HbGtRtW4viygp0tjZj+/o1GOjuUoCwlanJ7wbwtpZXHlDdlAYw1o/t+hQFi9xX8t6xxB3wOMfSCBMUkTwRs1afX7iM5AwfY7n6zI6r3ojsN6x8C/19ffjSDT9FJZmrY8kJDOMLLr36mkfu/u3tLU31bYKAcy6+8oulFbnFY0n97N12Ne7DgS2ryOwrQGtDA7asXkWmWbcoYwZEivLhyfx04AtRW9oThu0F5owCZm5iKnZIAbDAsTV/OElzrpSvYGt9YmsOEHHFDhy0jORzWsqs4r/tJnH00O9+hqtu/gVKJ9SMGRLYWSsuyy4mmH/p3t//561+myD1yfMv/VJ8DLHMbB0hdq7fshIZWRloaWgUqhoiWcuKluGozH0t6w200wx9xRG21gkK+IZLBPj0JK4GmqvdY1dbQkidRnFV2u8pjjLHGR3jCh68RefZs3kDnrz717jyxp8jmFMwZoqZYb3ovEu+eP8ffnGrf+qsY2ZOnjF7zpjJOhHODg7uWCUsHh0gB+jtlSRfe2Ciye+m9tSTK0Vsk/jyaRFlewhgYCUSjgA/Fk9IRDSZ5Jcj3KAsI4MEBVCfRqBP65iUCZtmxkI7ezB0oJQ7m60bVryFV5fdj7OvvMETiaNdDOtJ02fPmTrzmJn+OQtOOzkjE/6xcrqYsjv3b8NgTzuYuzatXolOMvXgaq/W2KRIiRizGEAMeD8rZr/fQ4Ch+BiRTjxGLwI8v9hTZuAPA6QXtoAK4AHKAtIhDqWj1RGOm/r5ULgqf4PEGUFr+UvPYOa8k1Fz9AljIor4kplZENj7OZkyVmYni55YXw/a6nYgRF7ozo3rcfDAPlFsw57Q6EfvF2gqJUD5fQiQu8xhCQYYm4kM+Gg0ilgsJoBPEhew8nXYwtEu8Hs9glLqEEsrIxySc/PTx5l7JKZsiU/C5zGBvRQslL/BH3a2tmDFC8tQNe0YWL7QmJjpfA6GvX/8xEnTxiKJwoth2lm/FawIB/v6ycvchiip/eH2uxfM9PDAiBOxo4Hvk2wMCEgOAT2KSCSCKAGfY0ZJJwV4Rk76tdMlhMGv4gALWRlhIoqQIIW5aGBwiBBLnjddg0NByqpKfxijwBVXsY/QtGsjqmYdPyaxI4Y5B+r8ZZUTKsbihEL9va3obW8izzNI1L9ORE+SqN/IVH2k/GukkRghJKqU6PFLCJo/ZPkeJeAPakCxCGJx42hx40isQQNee8dJR8t/rQOMvuHQBnMQf+4P+IkT/MjKJLkb9ck1YCXk/LwcbcoSOdCXHUUk9P3enh7s3rgKVTOOHxNdwDAvraiq8BeVlJaPSRqRbqirYYeIkgGi/oZ9eyV9aJRsiguGkZmifBE9AQJOQP6eoLuLRBXwGUBGyXoWjqs5yFEK2U8fFBJ1F2RnoiA3B/n5uQgQxefk5CGDhG1LWztWbdiMBFE+6xbLp5Q86wi+buqOkkr2O8o8dTWFMIEwtzXu34NoXzsCOcWjFkMM86KSkgr/WCTQhfp7WtDX1Spxlz3bt6Cno0McIC+JkjraQ4pn8TDwCTD88CybowL8iAZ+0gu0GYpne9Clz3MJYdXFhZgyvgxTJ9egcsIEFFVUIL+4BJk5uQgS8BEKydM++ehjeHjpU+gdGBAOTWXYFJB9tk+A6pOb1dzkuPoefQgGQohFY+jtaEZxbvFYGEN8vYzDTsq/1+LH6G89IAAcHOgju78OMZLbrkex775d5RQZyveLPc8mZiQSxVBkkJAQF2R4ZiXHeHT5AwN+VlUlZk6swsTJE1FGgC+oGEcOXyFRfDbsQNA4ARAtS++fu+wyTJ8+Dffctxgbd+2BLxjycg8m46ZiSPyyRfwwAsS8JY70Edcwhw50t6N4DGNlo0cAK8uhHqF+Fj8dLS1C/Y4GnonT22m2PuR3pXTZMmEAsIJl4A8ODSmFqymfxYHlqjCyn46bXlqCE6bVYtKUGpRMrEF+WTmy8/JF1PiYslmHpOeOjbwmS2rG3Hn479oaLF32JB7763Poo+uJ2LNSPoJxSywoT11iSaTHOLkjOig+JKYp/MEx8QlGjQA28/o6GshaiRCMHLQ3NxMX9OskiTExhwNf2JopiuUxAYu/p4CfRvmAqnzg89DfS8mjnksUf+yMKSivrUbhuCrJbGVlk6gJh2FzVp+DT+nAV/GF1M+E2CAd/8UvX4VjjpqNP9xzL7bvrydYhjxnUCV6XK18VdyIrz/U14vWpgbSI2Q5OfSsCI4WdLJGhwC+50QMA13NAsi+rm4JuMWiEW3mIOXtuikPkx9MnC2WuwRkpvghovxYLC4K2NHHBgj4GXRcTUkhjps0EVOmT0XxhCrklpQgJ79QqD4YCsMK+FXwycR/eJncpOf26nvmjDyJullz5+LnpC/uuOsevLbyHdiiF2wxcT2/mMUk/efYrnyvkQyLhgP7MX1eEmOVPBsVAvhZY/0diBLl8nO1HWxCb3enUr5GaXrejTYNOb7D8X+mVlrsZA1FlNiJE+Un6EQ2HR8myssly2ZWeSlm1oxD1aRaAn4N8kpKkUWWTpgrwohyLRYhWpbDOuQG066b0kMqo+YQxxUSIm+64TuoePAh/O+zLyBpKw4yXrUJiou45PjWYB82r12NU8++EL7w2MSGRocAutFIT6uYQYNkXbS3HJQqtnR3P/35TYbLhJ9Z1LCTpSjfkRdjMkx/LyDrZXY5WTcTKzGuhpTsuPHILSpGVg4Bn7xsziFbfl0+NyySh7Sksb6ul9h3hnFDnGQ7640vf/lK5OVk4+5Hl2EonhQTlc/n6PyCCpHYwpkHdu1E/d7dmHR81ceMACbsBJmKA91iLfR0tKG/u1uUr5NUoQJznKpo0FFHL74DoXqhfFLAcQY+fTeTKD+fgDKrohS1laWomDDOA35GNouckFhNlhT52MNDGukBTi16rFTkTcWJ0l6QkHZCjj/vgvPI1PTjjocewwA5gT4xi5U7Zxln0W9J7nrLutWYNO+MEYMufY2KA5yhLiTjUURIBHW2thGLDogHKzlapBkJOupm6n1YDCW1vc9RTWXqJRGm4wpI7EwrLcbEsmKUEgLyyytE2WZkZYvI8WnFrUKrw4JKSCldd/grHfiOjvFoC02QkFQm51mf+qRYPbcTEiJ0X6LYdfRU6lUJ6Xy/uzavQ4QMDX9G9qgrKUaMAH7+CMl/lv19Pd3o7mgh5RuVBzjU+TKVDSZJwoBgsRPTQTFGQJCAWZrZjlQAABAASURBVETea21RASaUFqK4tAj5peXIyi8geZ9FlkpQzFYjvjzApweWzAfu+7/kPwceB7hOCkmcyP/EJ89CT28P7ln2LFy+loge5iRHUpocq2puOIDOlkayxqaJmzGaNXIOSEYRjwxIdLKnsx39ZKZxbN7E29PFQTqdis2vQ8ts8YjSpd+zgwFUkHIty89FcXEBWTqFyCzIQ5CULRfh+ujhbU/e6/OrLHzaBdJymB7QDbVrs9gxIgiaG1yv1IX/57zaZ8/5LJpa2vD0myvhJ450TcqSrCE2nQf7+3HwwG5UTiYEjBiAao0MASz/Y/1IkPjhSrOu9nZEB4dE9jMHGKpy3RR1GSvEhBtYAUpUkxAYpGOKMjOQT6/C/BwSOXnIzMtDiANmDHyiQgV7neP1FKuD4Qo4zfP2gK+u6ajgvzIz0xI3RiyluINQEAjhixdfiP0NTVi7tw7+UEhyAxb/jbgwScTTXLf7XUbXSNaIECBJr2ifxNX7enrR29VFyIjrGL0GvgkFOOkmoIq9M/AlwMYvUsJsgeRmhOgVRG5mGBkZGQiHMhAkdudYfiCgkjS2IXBH6ZjhTlfaSpP5cAz1O7rcUf2uEKHf0wjG1UjKLijE5RddgD233YVerQ/4c1Ot197cAJ1SGJVHPEIEEBVH+0WM9JL4GSKFxMAcFvPxrNDhoWh+CJVQoXPQg2Vo866uqwctxNqbW9oR3LqHPNxsZGdloog4obSkCBVlZaitrUHl+CryfDMkGybgFySkCzkjgoaLntTLEUst6SS93wVJSOMIzaVTZ8zAuaediMXPv4Kgrr6W5A2xI1t9HO31BUKjikiMDAEOye8oOU/kvfaS6RmPx+jmkinb31sa+Pw5m578kElHx/aT6CDu4Vi/gy5RriGislCAXwGifr+YhUH6OSMURB4ho5wU9KwpU/DpTy1CJXnEpiJuWKjDVf8o0eIMo3iJTzmqTIXLIKNDEVWyYqtAG+cipMDLmKj0tugTp+OtdRuxr72LONFW3Ecm6dDAIOJcVBYcXYbs8BEg4QdSwLEIBvr7MMDKV4pp1QO76XaZpiZT+aBKSVSQjcUXc1JFXi7GFeSikuR+RVEhCgrzkZmVJSFqDgl3EpLqmlvQRhyyv6kZze2daGw6iG9981rkFRYpSmdeSIOCiSN5wDfJHLp2jEzmjevXY/3mrZInYB+E5XoucVwZecY1hNjqCeORn5+POH0/v6gIZ596Mu5c+rSHWBHBbG5zVmWUimBkSjg+KNHL/t4+CT8btlWVCUb6pJGFZdSBOoZfOUTdNRMqUZWfh5qSAlSWlaJ0/Djk0XsWPXw4UzldzO6RwUG0trRi95692Lh9J1rb29BHiM8rLNQi4dCAX4oYFCIU8F0C2quvvIpnXn8TXX0DgmAjvMQTp+M4OVRIlthJc47FJ087GdlkmR0/71jUvLUC+9s64SdrTBFWEqMifb0OGwHymImo2PHsFUrTXFIDPs3+dF3vaA0SVYdprJEsYud8svsLszKQSQrYHw7Cphd353E+ynFVwtxHCjiTEDKJPOHJJJNPPf0UDAwMoIAoM046yNax+2HXct1U0t5xPMsnQiJz7YZNCBCQj500EeXFRSgkzssIh8Uj7yOx0tLRSRzXjuffXI41W7fjss99FrOmTcXJc4/F3mdfoqsEPa6WfMIocTAiBHDB6yBRJZfvMRCMU+MdYdhUm6AmIGdksQTbSKllktzNIvkeJkoPBAMSHTXFuYrdlYfs6IgqB/Cy84uQW1ginCEyXpeaeM00fAuO5gBHhbKN/Gd/4l8u/ByZsEnkEGWHyNpS3q6gTeknjv339ZOYa8FaElOPLP0LPrvoTBxPHPH0629hiKmC9Zn0LfhGB/2RIYAthJiIhQhRosR+dJOuqVpLAd9J88e0pUGvIEErTMDIJKBnExCGYgmEyY9g957DyowIVsbcQiS4YyBayvpw2PVxVfTZZczYSQKoL40QrZTFo7ts1D0ql2ncxAlaZ8G7M++bflUYkBPMwPSiUkyZNgW7d+7CnvomzJ42GVOqxmPt7r1iEnNTiT1KC4jXCBCgMkTMzhx6kAcUxep4Sje9+iw9PCNK0WHx40MOUX4+iZ8EHbR2fyMa12/DIIkBRl+YHLAKEg9TqsfjhKNm4qjp0yQOI4CTlkpdNSL/2HJtG7YmgHRHK5kSQU7KxjcxoPSAScozdnSGzJZrTZw8BVU1tZJDnlZbjTU7dwsR5pJY5HTqxyCCXOk44WY3VRaY1A/opLJJRv57gTGkHl4cMRcHewewo70bDT196CFzsCA3FxZRHqcuD27bKQAPrl6PJS+8jlOOmYWvfuEC1NZMRILLXCxdhm4aOTSSVXX0cCtIRWeTSly5ruets/xmXcDWEfsj/Cy2cR5tFf9h99uyXS/aUUMcwKYyI7503AQSafaoa4QO3woSByouvVccBzJA90I0QvmOAQOMk5QSCw7quvvRRFYIP0iAWL56ylRMmjYb9Xt3YdfWjQKwMCnGECnnvkgEr23chp11DfjR167AnKNnCydYEpRLekn04YnIVFghZf8r/4Pf/XSvDfWNWL5uE7bvr0MPWXNcgVFSkI8FR81ALQG6pLSULKA8uWepuSZk5nF4hLiXbg5Tjp6LYYbXCNdhI4CByyFnrrHhFiCPlU0ALC0Yd4h/KmZfFsn2k2ZNgUMe8NMbd6K4ZgpOPPNTaDvYiE3vrJBz5BYUyCvEJSVcBZGXjxnHn4hbHlyKH381hKlTp4gNbspKJNfglcZpjjChZ60H2Gzm+tQEic3HX3odj730NzSQT8GVd7mFHPoej9079mM5IXvy+EriuM9h3jFFInrY4xcRSiKJia966gRMnHHcmIxlGIEf4Aq7siWUiiwa2a+W7VUhp8tYZRqGiYXzMkOYXFWBDV1DKCXqz8/LwcuPv4YJE6pJJzikXyICTaZYZvmu1maMJ6qcOv2rePzF53BjVRUCpCc8s1dbQl71s76eqHxXiyB69fV04fcPPIoXSbRxWQoDl5+Fo7lHn7AQM8+9CGv/9hI2b1mPH//xPlx4xik466QTkE/ikR3DGCGXE0fzzzwPWUQgXFT30SJAzBtXRIAE39JGlHjOl0nNuiYOlKqIc13FARmBIJmBuaglrzOD7Puhvh4MdXXi7kefwLr16/DfP/mRhH2THJIIkPlIynnrunfwnZ/8HM817sdWUoRz581Rt6SdMNPipPROKg5kFHB0aABLXv473iIqzyZRwp54NKLukJ/lzeefxpwTFuC8K/8Vi2+/BW0N9XiSzM4+8vb/5ZzPEBcGMRiJIr+kHLNPPYfz+mOyRsQBLA8TiaQn610vNGzC8pb3s+ehaikR0F2QGSReplWWoF1XrvlITDx83z3YX18vAOEQB9v9uTlZyA+Sf5BUoYupx8xFy+710l/sSAOHSdLoRI2dVhihEy9c37OVLK1k6QRS9htRPWkyInSNv7/2qkdEzCEbV76Fb/3oZzjupNOw682X8MvvfRNlpAuinLvgvEdvLyrzMpG7/RU694lwS2o8YhvpGpESVuaaEfmmdiAtLivCP1VxZu6Pu34D0hHpSjJ+ZkUx1g2QxZGdK1UOLz7+v+gh0mLZzw5emIAzPi+bAJAQU5CRV1lcCAyUiQjxaW9Uddj7dKsRXS1hsnDqfYhEWjS7GPmxbiS6O/GNb38bhRWVWLRwAXFBRJCXTV75ELfL0t3WVpOXTBw2k8xfjkU5XNhLf+kiLp06oRJFYZICdSvQP9SFoarjTJrio0GAZRLhOi0oTMzUpy0dBXBXU7xpllOLKd9vq+/HozFUEmXPIUeshYAzYdpMxAf6kENW0QBxF3vKk0oKyVMmwNgOTj7jTDgkdGsKs1BYeDT85ARpnauUsa2mcVg6H63iT7aXXC8rr0BDVw8sst7u/u1vMGj7JYxuGkAKsjKRl50tRDOOdNLEhccjAZNXUHGsOImgOVMnwSbkB0mMhvsPoLM5gIGKo0Yckzs8BAhl68ri9LSsp4StlEVkEMGA12iwtX4Q0ZDgyGQE5VnA/k1v45xTT8Vj7S3oaG6SzFhBZhhcK93Q04+LvnoNUWU1smMDdLyfPNYCdTOurnrQtru8tAXMqGc94tBnOfm5mGBnoYEsHX84A9tWLsdusoAcn3r8XKL+srxclJMRwPdXHARmTZkuYlYq/MDFY3HMJOqfOGGCruwjr5mIo6ivDrHscsRzSyQ0fmQRAOV9Sp2MLitXfQzKGhmeGDSIcCWX6lmJ/JGjwxQk9+MDUcwIumT65WLiOZ/EyytWif3fSX5CKCcPZ557Pk6cPw9ZkQ5khtgF1iWBwolu+gU94W/kuvSZSUaNFD8dM29qDcZNnY6GrZswi0zNtoFBJdZ42lZGFo5deBLiHa2YWJAtTSJcYKwcNxV8mz65BsFwSPIGpn2K/YKsngPozik5fOhjRErYliCU19sLW8tbE0BzvUR5yjtVpG8apE3Mmj8PZ2WgpLxMzjdnUjVOnD0DAc54EYADJBakxDzaB0t8Ar8ChomBWSYPkDqnhMWlf8wR8eMznZiE7Il2AtdfdRl+fcstaG9vl3pTvmsOsJ256DOooOvZB3aidFqNhFrYUhIEQAlbvpzkqPm8tk85g8TWwWgvLHYKRhCcO3wE0EXMaBlHs7+lkeEF3lw3VSlomapBgyYTg1fVZgxsLie3peyELBuSzRwfsv2qaJd1hY+pjuP+rpqFAuN5mws6ZmqfJVXUHNHkP/ktv4quyk3RN0mxz6uuwO3fvxEbNm7Cvrp6qZCurq7FuNJ8VHQ3or5uD7oKMhEm5y+ZFjuykRTLi+9RorZa8ctUFzM1kIvFDlMZj4ADLF2jE1ABKzhp/dBpV9ei2XJTykLP0VCNDyyy/cQ/JB7EogmF5JwcHvamZbGuEX2Tblsa88tKAZ/LYZKO9gMcqVoQwuCEDtLmrbAijSXI8cvF6QtOwOnHzZEkDfex9XV3kc5xMH3GdAlxi5+jS2jYWeM+Gi6HlKJin75Hm3Pc3Ciuq7JHYAkdvg5gQPrUzAUuETRsr300GNnv0bmR01p3JHS7kcTweXYDURVXN1t+5oKAIEREnO4Xk/rPgC9V9z+8m1pZKcz+wgW2vCfjiZQvYpn8hNFUEM7iMnOHXzqfESKKl7iSvjaHLxI6Oc/fl0kufm3y+myvuYMjArFgIVyxwD4iBFhSJ+kTlrS0Y2VyUl70wYwUM61IUBNKOO2X0DlaFuYMYFuQwK+gxwGWpjIrve7fq4I22RcCKokbtuUFoEkV8+EsHZ9TqvTMEwrL+aTSDdwUwuXo8rGq//fQKhk5RhIn5RkJJCq5XEt6BfwCfG8MAiD9DIMllSMuTxlRTtj2BaRO0wDCMj3w6cSZZqbK/erRBPwAkQQ34cWkMk6ojoczBegALjX3a9Hj1zX/DHz6jutT3q73pCLLktK3xR05QzLwKa5kMiEylJUj4iOgQ+OuSZv51IhGo0/MS6COAAAQAElEQVQkhCEcpDnEtjSnuFqtEKfrskQmPNPhz8iN9PehM1CMeF7liEzQESGAb87nVxXKw1t7DLTNgak7MuqX5WeQEBejhx2Iqv5fLksJi8XkU6OyfPYwoKc3XTBwLa4V4TEzlqp6Y1OTG/JkaCsndByVMuSuGV6sSL3eLw8BPrGoPHa1lOiCDihyoo2nbsUlN5OETWLGkuycJZwbj/VLQ0l/VgUGq+aOmPpHhABetphhfskI+XRHu4GTCQG4OhmTPgOIrYYwWT0WKd8YUxA3ZgwNqpkPbL1we6h26tjqUaNrlPy2tZ+hcsa6G4b1kB1CFtcO5WSL4kxIzAi6EUR1Xia9MLmu2GPOCpgcBl8jIbX+phMzKSF3sn6I0JyuZkTcuCShbF8fkoTcWDgf8fJjES+dNirgjxgBoiQZCT6/NkGhHSvlhqaF4tRP2nEbJIqPELuXFpDSIirkINcQISCTuMEfiklOlrnAp4GriqBs9uPkrOJHiCiAEifSlsRFEa4qrpIMl984w56B4NUs6fyACmHZUv3sSmWerbvvuXuJexWIIPxhdHR1w5ckbsolGR/OhpVD951fCSe3HC4bC96FPnIE+HXB7PCZbmnRf8/6MRFRRkCUFOT25lZMqKhARlEBsbhD3qaqUGO3nhHgNV44esCSiuqr4Ux6+pU/I0PpCEY4IRV9vdK5yAqZEy6sPP3F5NyRd5vKikGVI3r5Yccrk0lqLlHAJ3HjC2JXUwvuWvwgrvnNwyirqRleB8rM83GFo1WqVFUPqNqYVADCQloixk015Nk6VsNIa+sbxLr9BzBl9ixkcE41Pigdlv7YEPkDfuVf8Lk19asCW66F4KIuC5GONgw01AuwbZ41yYP5OFop83ZUYNBHCAqSYg6VVcLOzhHAM9GkD/xzdKWc41llSZVi5bpPOu2f7rsfyM5H4bhq1Yp0hKazj7A8XbWY8kvV7MuH6u0QJ1VErK3ShNIdSVS+s7ERKzZtwUUXXwKns5lgOCApTg5B+wJxhQAWbU6Ky0z2K1xcIgp2qO4AIs3NGOLSeC5nISTEpeMmLsi2yKcIcLd8cTFyaicju6oa6eNqHFf5IwbwkphnTiBO/PP9D2H7ti343NdvREYmce4Yj3JLX6PTAX7VzOYZE54JpBWw+VT7ASZpwsr49RUrUTa+Gueeew4iTQcQH+whLuBZDnFlb+tgl+0oWS9nsHVynwccESKy3ARyiguICHzKA45FkYgMSsk7IxQFRQhU1cCfm+8hUCXrdZ44qcbgS3EZXyEjG/c9ugx/e+NvCBMXlVZNGjWAP2iNmAMsU5tvylDc9ORLShsYy4gHsdomMGap2W6PL1uK7NxsnH322RhsrEOiv0uqLVKTsoxpxR31ZrCfek+Snd9P34kfbJSMmjFoRGJxAI0r7ggBdnaudx9yZ44qEGaHLaEHP4l4Iotn8bKn8NRfnkZGRlgsqOKKqiMyTTd9jYwDNCBlxItXo2OUblrowfUEU4qijdfMjXr0dPfdey+isQQuvuQSRJsbESWzj5Fg2Qb4enYcO2uuGWdGHMKJ8pnHYKiwhPRCKxJcpSeFXWQRhULIqKxCuKRCHD++CyPvHUP13J1JXMLl5d3kzd5972K88vqrCPiVbuOmwMKycUd8Z44Rc4CYeCZSqBOjJv6TasrQQTPRAzY9nK0rJqCPsQQJ/3P/vWgnpfnlf70aBQUFRNn7CAmsVFPDNNS0Qx+8TBf9KYNkfCg7Gw7JeJk3rcPQbMqymHQSSS8pL5057CfEE1LXz14zK+st++txz4OPYMvWbZI3gE7wywSXQHAsCqD/6RoxArimXs3st7wkjfEkZQ0r1nJ1LMUnlpCbtLySFqMTnnpiKbZu24qrv/Z1zJ01A4mOg4j1dWpEm+inRqarxsvId7kuVOx5Qk4wmFYN7UgiyNHbnXAZJY9Q4J9tO4BBy4+/PvsSnn7mefT190spvGl9MpXP9hgU337QGkFSXlEgtxAxBdoybcT2Io3pldKegeqaKeiWnoZo+gj01CtOapCHvGvHDvz7/7sJC08+GReefz4mk78Q622DQ85aqq7TZMFc1dFupY29TDPUxb4nh4rzCTLyjCemMoH4Ali9Yy8e+8szhPBtgkhOsjiHyBpLZ9OO9BoRB3D8O6+4HGUEoKYD+9BNhBoTpaZKVVTcy5Wy/aQMPYoTcQaV8manjOcDsSNnkKVDGTxIialwxfLlWLd2LS4/7xwsOmUhWLI7OuLJooMzXnwsv3x6GqLcl+6GSch0xZhQPBd5xaMRGXdc196NJ156BctXrpYBgJzXMAXFJq9s/ARbh6VH6+l+0BoZAsh1D5ZOx3GLxmPKsQtRv3s79u/ahjp6byb7vK+nR+QsdCNdIhQUKuVQRCZZJhMnTJLYCnuv/M7UyRssJPScIDY9uJOypX4vOtYRbIg7skpLESKO49ECcXK+xA8hGc1JEumetyzd9so9yFHpX0tKPY+DhvYuvLj8bby2fAW6e7qFGNScIGgO0gE7yS2oEZlmaOwRhv/IG7VZ9luhHBRWz0ZJ7WxCBgGagNjTfhCtjQdkL5jWhgOEkD0EyP1SFtjR3oo5R83HN391H2KRqKQOmWJlm6rBPukPYIQwImIkPvI7diPZtBlWbyf6ezoRIaUZyMlBKL+QlG+eSmVKN7svxQXc/E3f7+8fwN7GFvxj4zasWL9elDz7LSEOBnrWleWNLrOgECihjCTnGAZlBEO+9QGAGOUa3bwgV+2VktAl2pYvA3mVtSgYX4vpC86QzxLRJLrJTGwmJDTv30nKLlO4nUdI0r/aqsmjV3mq2pg/ozsbfMeHaNNGBMKZavMFTh+2tCDa2iyxowD5Av7MbEmusHiTij3iPLokVnUl8famHWglbzlAyCoJZSglzJxn8scmimsiuklLFHo8whtKdMnWWTY3dIwKSP98jcnMOLNYlMpmbmmfceg4v7RChukdtXChxFU+zJhki8PDQ30SlvCRCJMSGBERCUmuJwmYA81NKrBma4+cfQs2bbPzMf+Sm7Hw6gLEuJGEZ9BFVAfOYF+PDBDnLBrXi/LPLPfD5AWzT8A0wEOgMrNzUDKu+ojsL5O+eAzbED1XxpG6gOjZ5Ah2pGC9GO1XJSBB1TGv5Dx3OwYIKeSthkhccJcOB9a0z8G+gvjFJNoYLxmZGcjMyjAEj/T8/qGh/EOyzRznO6KOGN3HoL+jre1gSVlJ7VhNzx2TxZDghMhgryoD0QqX87lC8dL1khATmCuoTR0QuwucauYSdxms5340e0yOZLGF29bS2uxvPVh/sHzc/z0EOJE+YKBHTUoJqIoJn19XxbFPwFk09mZJbBjTVCwowoAvRu/EPTjCCnQ0iy3clqa6g/76fbt2zJl/3Ekf9w0NW+xU97TAjg1I7lkhISSIUIXATNkJ+JjyOYyskcH2vyXDvQeR5FFqmPpxP8n7LuYA3pHVz1uynn/pJV/5uG/o0OUe3AEfZ7YCYRE/CgEBL0rqugHVgBfgxAzJewY+mZ8WF1RxsK2j8YjHcUazWA8x7P3rVr7xFufFpfri/8INc5yP7H6nfitCZF5y8oWtE7/2em2vOEsPVeWtCzmHoAu5bL/4zUi27YPb3wsrK/eIZbNGuhj4DHOGvX/n1g1b92zfvG760bOPH4uep9HdmXpLbnod/kg/QgX55AOEBfhmmolwgJeLgJSY+5J+JHxxUdKWT9n2ya4uxLevgP+ET+mmvY/vsQ5dPFl524bN63Zu2bDVz2z88l8efeSouR8fAhhgvLknNzI6G1+Hr34jsnLVuLKATEnU4seXakfiZXZddZI+r0BY5Rx8cHMdDOxbBTe/FInqYxAO25JcOdJ2/YdZHAV56eklD7NJLY7YM48vfviKa2/+YXZudvFHbQ1xszlvr7j1nRWojrcio26dOEEcaQ2EQ5r6g1rE6FakVJxVbWFlJ7yQQpKOS9oBr3dscMPzaFjzGva5uTjmzPNRXF6q6mhVYZ2px/rIOISVb+vB3naC+SPy/PwP72f11JI///Hq66//97HeM/j9lq0rEdubW7H0jv/ELHQhZ+ZkZOTnI4Opn0SPKF6/qpSwdV2nbYqyZKkSxaTeDot7jyVXHUhIxFVZT/2YNtCH3vWv4rdPPIDaeaegtLIK42uno4w83fyiEoTICw4ELFipLOswBI3lCpNP+MAf77nTbH3uhSL+5/Zf/OZTF3zxirKK0uqx3NLq0CVNDnTVof4hbFj+Bh6449fo2bMVl113BXKKChHKzJHcgMh8vZ2J2mzBHqaATQOIlL84tgBfcsE+zoCRc+ZPaATw0I8gTl04H9sa/4pHHr5PKp15EF92bj4hoBhFZRWonFCL0orxvKUjsgtKUFBczhvcITMnJNtOjUVumAmufn/LgQfu+NVvzWceAnhvw9v+88bv/vddi5cmjsBu00y0LG5ikTg2rlqO55c+iA2rl6O/tx+ZBNghMn+yCCB2MIwgvXxen4ASO14fsCkI9rLsusyE/ALHZ6Y2OrAd5pykIIARaWVl4fSFC/DEO9sRo+N5yuPgwCCa6uskLcqI5vwCx4FCpHt4E6Ki0jKc9pkL8OnPX0mi0D8q/SF6jqD9+//43g3p+80PC8bxLp/zTznrzouuuvzasdrO1lB8PJLApnUr8cazy7BmxRvoaGsTO57j8F1DUby1dTfmzj8BjuXXDSD+4T3ApgTSMi1R+qm8WlJbIyLpzSTiHjS2kFiEMabGjx+HnMwMtPT2y3eli4Y3ctDjFhKSS+jHACGGEXKwoQ5b1q9Gw95duOo7PyXEhEc8LzozG3j8/gfuPHSf+XdFQ39+09e+NX7i5KnzT1141mj2FjOAjw5GsWPdarzxwlNY9RYBvqVZA5NFiiuZK4bjE2+twXmLzsCM6apDRdn8mvJNKYtOyJvcsCxT+6mr6HhrQ9vrklcNFT5y2iTKyQOaOI9tqQ5KM2LNWE/SVwa9ZS4nafw+4aa/PvagFG1d8/1fGpwf1uI2t5V/W/HqL27+t28d+rd3IYB3fP7eV86/yGxpfrhIkNRigB2NqOxavfqNF7B25XI01B1Ida7o1KGpUmOEdEXjuPWRJ3Hbj26QcnOJbDISPLFjdtOzhsd4TBmkKTu0/DqtaGb+qOoN3jK3i/TOQCzu7ebhkz43786l4JO/47cs3UalxB3HmF5++jEce8LJOO3sc8HbI3zYxcDfun7bSoLp56OH7KbN6z3zAbz3Oe+Bfst9Tz++4PSFi3gz4g+DdeZ0lpNr/vEmVrz2DLZtXEMWVhMG+wek/lNtlKOS5kLV0uYUkMgml4T8fcsu/GnJk7j5mn+VLklVIpJO8WlxZBNMdi0P+JarymUs2eiZe7dcb5dUpngeeSPj6QPKqpLCdy5nF9OW62sCnm4h20r3qamSGi5pefiuWzD9qONQXDnuA3fU49Ow2CHKf5mAf/F77Sf/vggwSLjmC5/4zA9+edetF15+64/fNQAAA3tJREFUxTcYsP/MOmLgtzQ2YdniP2D9229ioK9P74oRlbmiIrt5+yjzsK7e48uvRpRx4wM3bzzw0hsoKS7CV750iSpd0ZV1Jn87nPz158IBlsh8Uw6psgN6m21CDOeYl2/YKlEJW6ciDVElk4ozpbzeMrsrQQ2H1fNOOWu2d9dOPHLP73DdD2/5p6KIJQAr3KX/8+AfSKRff+g+8h8KAbz4iz+9/spvvv3my69/+8e/+XXVxNJaru441Flj56K3owN3/tdN2LR2lZc4ieswsVzI7/PKCl1TvG96vuiNt4kSAPrDuO3xZwRQV196Mf2uXWQxPQ0icAgi4FVXqDO7Xhk5c1wwGMA/Vq7Fm+s26WI7O21DOFXuwpwoPQOuHmmmk/RmS0UmEP751WeW4tjjT8QZ5174LlHEcGA7v35/616yKG8ko+YJfMD6UClJ1twr33jp1Suuu+n6Cy796jWlFbllzA1xNa9JLrz85Sex4Z2VapotP6DsBeOqhj6T/LZ0ayf3XFk+3fBsC5Js3ZbEewo4BIxblzyFA00tuO5LX0B5dZXOd5rxyIfUAaVRohlH7OoRAzx5d+eu3fj5PQ+hX++aJPMjOGTnqpSgo6sglMzXSR9dZi/TuSxLF6G5xNVRLPnz7Tjq+FNkvzK2iji2I05lS3/LQ3f9+U/kU/0u3dQcNQJ48QnJhv3ZI3f/7s5zLr7y0k+ef+mlk2fMnpuTh0B7Uw82rlkposY4S44eHanMSJ9iY63UTC2PsTySMkcuIeUiPB6Y4/pcQbfsjZVYvW03PnvS8Vh08nxMra2Bnan3nZNmLifFFdo5UzBUXZU88ubZv6/E70mv7G9p8xy6pBY1ap5EQHrWvDnSwjWOyH+ujjCTIFVPsCPPsGfndvz1kbvx9e//kHtD4ts3bl7z8l8eXfLM44uXcFThw8L0sBBgFrvQ99/+X7ctvuOXt02ddcyME04566RAwDd/756d0wiwlfQYFXSjmWb6oLAwUvMbpFnCTclZgZetpprwYgXJsZ+EjENzUNfWjjueeBaPvPg6plePx7zZMzC9pho14ytRWV4m32fEy0afJOc7e/qIcw5i087dWLFxGzbs3ocIl737dMelLkdRjRkJtWckjDVmyf0ZjrJtU3ln6rbswXg8cZAI6+DSh+/dfuDA/rd3bN6wfPvmtducEQbR/j8BvHO+aR+x/gAAAABJRU5ErkJggg==" alt="豆包" draggable="false" />
+        <span>豆包</span>
+      </div>
+      <div class="tab-item">
+        <div class="tab-icon-wrap">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+            <path d="M12 4C7.03 4 3 7.36 3 11.5C3 13.55 3.98 15.4 5.58 16.76L4.7 20.2L8.4 18.65C9.53 18.98 10.74 19.16 12 19.16C16.97 19.16 21 15.8 21 11.66C21 7.52 16.97 4 12 4Z" stroke="#18191C" stroke-width="1.8" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <span>消息</span>
+      </div>
+      <div class="tab-item">
+        <div class="tab-icon-wrap">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+            <rect x="4" y="4" width="16" height="16" rx="4.5" stroke="#18191C" stroke-width="1.8"/>
+            <path d="M12 7.5L13.1 10.9L16.5 12L13.1 13.1L12 16.5L10.9 13.1L7.5 12L10.9 10.9L12 7.5Z" fill="#18191C"/>
+          </svg>
+        </div>
+        <span>AI 创作</span>
+      </div>
+      <div class="tab-item">
+        <div class="tab-icon-wrap">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+            <path d="M6.2 8.5H17.8L18.8 18.2C18.9 19.2 18.1 20 17.1 20H6.9C5.9 20 5.1 19.2 5.2 18.2L6.2 8.5Z" stroke="#18191C" stroke-width="1.8" stroke-linejoin="round"/>
+            <path d="M9 8.5V7C9 5.34 10.34 4 12 4C13.66 4 15 5.34 15 7V8.5" stroke="#18191C" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <span>购物</span>
+      </div>
+      <div class="tab-item">
+        <div class="tab-icon-wrap">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
+            <circle cx="8" cy="8" r="3" stroke="#18191C" stroke-width="1.8"/>
+            <circle cx="16" cy="8" r="3" stroke="#18191C" stroke-width="1.8"/>
+            <circle cx="8" cy="16" r="3" stroke="#18191C" stroke-width="1.8"/>
+            <rect x="13" y="13" width="6" height="6" rx="1.6" stroke="#18191C" stroke-width="1.8"/>
+          </svg>
+        </div>
+        <span>更多</span>
+      </div>
+    </div>
+
+    <!-- iOS Home Indicator -->
+    <div class="home-indicator"></div>
+
+  </div>
+  </div>
+
+  <!-- External Studio Control Bar (outside phone) -->
+  <div class="studio-bar">
+    <div class="phase-badge" id="phase-badge">
+      <span class="phase-dot"></span>
+      <span id="phase-text">图2 · 原对话初始视角</span>
+    </div>
+    <div class="studio-group" role="group" aria-label="动画倍速">
+      <button class="studio-btn active" data-speed="1">1× 原速</button>
+      <button class="studio-btn" data-speed="0.5">0.5× 慢放</button>
+      <button class="studio-btn" data-speed="0.25">0.25× 细看图4</button>
+    </div>
+    <button class="studio-action" id="btn-toggle">触发聚合 / 返回</button>
+    <button class="studio-action" id="btn-reset">重置到图2</button>
+  </div>
+  <div class="studio-hint">可上下拖动或滚轮滑动对话 · 点击蓝色气泡上方「引用区域」触发聚合 · 点击空白区域或右上角 × 返回原对话</div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const phone = document.getElementById('phone');
+  const mainScroll = document.getElementById('main-scroll');
+  const threadScroll = document.getElementById('thread-scroll');
+  const backdropVeil = document.getElementById('backdrop-veil');
+  const navLeft = document.getElementById('nav-left');
+  const navCenter = document.getElementById('nav-center');
+  const navRight = document.getElementById('nav-right');
+  const navRightNormal = document.getElementById('nav-right-normal');
+  const navRightClose = document.getElementById('nav-right-close');
+  const quickChips = document.getElementById('quick-chips');
+  const tabBar = document.getElementById('tab-bar');
+  const inputPillWrap = document.getElementById('input-pill-wrap');
+  const bottomFade = document.getElementById('bottom-fade');
+  const quoteTrigger = document.getElementById('quote-trigger');
+  const mainM5Bubble = document.getElementById('main-m5-bubble');
+  const threadM5Bubble = document.getElementById('thread-m5-bubble');
+  const threadM5Quote = document.getElementById('thread-m5-quote');
+  const phaseBadge = document.getElementById('phase-badge');
+  const phaseText = document.getElementById('phase-text');
+  const btnToggle = document.getElementById('btn-toggle');
+  const btnReset = document.getElementById('btn-reset');
+
+  const REL_KEYS = ['m1_time', 'm1', 'm2', 'm5_time', 'm5', 'm6'];
+  const mainRelEls = Object.fromEntries(REL_KEYS.map(k => [k, document.querySelector(`[data-main-rel="${k}"]`)]));
+  const threadRelEls = Object.fromEntries(REL_KEYS.map(k => [k, document.querySelector(`[data-thread-rel="${k}"]`)]));
+
+  // State machine
+  let mode = 'normal'; // 'normal' | 'entering' | 'clustered' | 'exiting'
+  let speedMultiplier = 1;
+  let rafId = null;
+
+  // Math helpers matching measured 60fps iOS iMessage curve from reference video:
+  // Measured: 1 - p(t) ≈ exp(-t / 96ms), settling asymptotically at ~600ms (Enter) / ~560ms (Exit).
+  // Adding a C1-smooth Hermite tail taper over the final 28% ensures terminal velocity = 0.000
+  // (pure asymptotic velvet feathering with ZERO wall-hit or stop hitch).
+  const clamp01 = v => v < 0 ? 0 : (v > 1 ? 1 : v);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const subProgress = (tMs, startMs, endMs) => clamp01((tMs - startMs) / (endMs - startMs));
+  const smootherstep = x => {
+    x = clamp01(x);
+    return x * x * x * (x * (x * 6 - 15) + 10);
+  };
+  const easeOutQuart = x => 1 - Math.pow(1 - clamp01(x), 4);
+  const iosSpringSilky = (tMs, durationMs = 620, tau = 96) => {
+    if (tMs <= 0) return 0;
+    if (tMs >= durationMs) return 1;
+    let rem = Math.exp(-tMs / tau);
+    // Smoothly feather the final <1% residual to exact 0 with zero terminal velocity
+    const tailStart = durationMs * 0.70;
+    if (tMs > tailStart) {
+      const s = (tMs - tailStart) / (durationMs - tailStart);
+      const taper = 1 - s * s * (3 - 2 * s);
+      rem *= taper;
+    }
+    return 1 - rem;
+  };
+
+  function setPhase(state, label) {
+    phaseBadge.className = 'phase-badge' + (state ? ' ' + state : '');
+    phaseText.textContent = label;
+  }
+
+  // Position #main-scroll to exact 图2 framing:
+  // Lower half of portrait visible at top, "今天 9:00" + quoted blue bubble in center,
+  // "鼻炎日常主要注意这些：" bullets 1 & 2 peeking above bottom chips.
+  function scrollToFig2(smooth = false) {
+    const m5Row = mainRelEls.m5;
+    if (!m5Row) return;
+    // In 图2 (402x872): blue bubble top sits around y = 362px (bottom ~433px) so when pinned
+    // in-place during clustering, M2 lands cleanly right below the top bar (~112px, matching 图3!).
+    const desiredTop = 350;
+    const targetScrollTop = Math.max(0, m5Row.offsetTop - desiredTop);
+    if (smooth) {
+      mainScroll.scrollTo({ top: targetScrollTop, behavior: 'smooth' });
+    } else {
+      mainScroll.scrollTop = targetScrollTop;
+    }
+  }
+
+  // Compute #thread-scroll scrollTop that pins M5's main message bubble IN PLACE
+  // (toRects.m5.bottom === fromRects.m5.bottom -> 0.00px vertical movement on clicked message!).
+  function computePinnedThreadScrollTop(mainM5BottomInPhone) {
+    const m5Row = threadRelEls.m5;
+    if (!m5Row) return 0;
+    const threadM5BottomInContent = m5Row.offsetTop + m5Row.offsetHeight;
+    const maxScroll = Math.max(0, threadScroll.scrollHeight - threadScroll.clientHeight);
+    return Math.max(0, Math.min(maxScroll, threadM5BottomInContent - mainM5BottomInPhone));
+  }
+
+  // ==================== DESKTOP DRAG-TO-SCROLL WITH INERTIA ====================
+  let lastDragDist = 0;
+  function attachDragScroll(el) {
+    let isDown = false;
+    let startY = 0;
+    let startScroll = 0;
+    let lastY = 0;
+    let lastTime = 0;
+    let velocity = 0;
+    let momentumId = null;
+
+    function stopMomentum() {
+      if (momentumId) {
+        cancelAnimationFrame(momentumId);
+        momentumId = null;
+      }
+    }
+
+    el.addEventListener('pointerdown', e => {
+      if (e.pointerType !== 'mouse' || e.button !== 0) return;
+      if (el.classList.contains('locked') || el.classList.contains('animating')) return;
+      stopMomentum();
+      isDown = true;
+      lastDragDist = 0;
+      startY = e.clientY;
+      lastY = e.clientY;
+      lastTime = performance.now();
+      startScroll = el.scrollTop;
+      velocity = 0;
+      el.classList.add('dragging');
+    });
+
+    window.addEventListener('pointermove', e => {
+      if (!isDown) return;
+      const dy = e.clientY - startY;
+      lastDragDist = Math.max(lastDragDist, Math.abs(dy));
+      if (lastDragDist > 3) {
+        const now = performance.now();
+        const dt = Math.max(1, now - lastTime);
+        velocity = (lastY - e.clientY) / dt; // px/ms
+        lastY = e.clientY;
+        lastTime = now;
+        el.scrollTop = startScroll - dy;
+      }
+    });
+
+    window.addEventListener('pointerup', () => {
+      if (!isDown) return;
+      isDown = false;
+      el.classList.remove('dragging');
+      // Subtle iOS-like inertia glide
+      if (Math.abs(velocity) > 0.12) {
+        let v = velocity * 16; // px per frame
+        const step = () => {
+          el.scrollTop += v;
+          v *= 0.92;
+          if (Math.abs(v) > 0.35 && !el.classList.contains('locked') && !el.classList.contains('animating')) {
+            momentumId = requestAnimationFrame(step);
+          } else {
+            momentumId = null;
+          }
+        };
+        momentumId = requestAnimationFrame(step);
+      }
+    });
+  }
+
+  attachDragScroll(mainScroll);
+  attachDragScroll(threadScroll);
+
+  // ==================== APPLY UNIFIED FRAME STATE ====================
+  // Visual chrome state controlled cleanly by transition progress
+  function applyChromeEnter(tMs) {
+    // 1. Background blur veil: delays ~35ms like iMessage video, feathers smoothly to 26px blur + white veil
+    const pVeil = easeOutQuart(subProgress(tMs, 35, 290));
+    mainScroll.style.filter = `blur(${(26 * pVeil).toFixed(2)}px)`;
+    backdropVeil.style.opacity = pVeil.toFixed(3);
+
+    // 2. Top-left pill & center title: blur & fade out 55..245ms
+    const pTopOut = smootherstep(subProgress(tMs, 55, 245));
+    const topOpacity = (1 - pTopOut).toFixed(3);
+    const topBlur = (10 * pTopOut).toFixed(2);
+    navLeft.style.opacity = topOpacity;
+    navLeft.style.filter = `blur(${topBlur}px)`;
+    navLeft.style.transform = `scale(${lerp(1, 0.92, pTopOut).toFixed(3)})`;
+    navLeft.style.pointerEvents = pTopOut > 0.5 ? 'none' : 'auto';
+
+    navCenter.style.opacity = topOpacity;
+    navCenter.style.filter = `blur(${topBlur}px)`;
+    navCenter.style.transform = `translate(-50%, -50%) scale(${lerp(1, 0.94, pTopOut).toFixed(3)})`;
+
+    // 3. Top-right morphing pill [📞 🔊] -> blank oval (图4 @ ~150ms) -> [×]
+    const pWidth = iosSpringSilky(Math.max(0, tMs - 38), 440, 68);
+    navRight.style.width = `${lerp(92, 44, pWidth).toFixed(2)}px`;
+
+    const pNormOut = smootherstep(subProgress(tMs, 48, 146));
+    navRightNormal.style.opacity = (1 - pNormOut).toFixed(3);
+    navRightNormal.style.filter = `blur(${(8 * pNormOut).toFixed(2)}px)`;
+    navRightNormal.style.transform = `scale(${lerp(1, 0.80, pNormOut).toFixed(3)})`;
+
+    const pCloseIn = easeOutQuart(subProgress(tMs, 156, 340));
+    navRightClose.style.opacity = pCloseIn.toFixed(3);
+    navRightClose.style.filter = `blur(${(8 * (1 - pCloseIn)).toFixed(2)}px)`;
+    navRightClose.style.transform = `scale(${lerp(0.70, 1, pCloseIn).toFixed(3)})`;
+
+    // 4. Bottom chips + tab bar tuck down & fade out; Input bar glides smoothly in exact harmony with bubbles
+    const pBottomOut = easeOutQuart(subProgress(tMs, 18, 225));
+    quickChips.style.opacity = (1 - pBottomOut).toFixed(3);
+    quickChips.style.transform = `translateY(${(14 * pBottomOut).toFixed(2)}px)`;
+    quickChips.style.pointerEvents = pBottomOut > 0.4 ? 'none' : 'auto';
+
+    tabBar.style.opacity = (1 - pBottomOut).toFixed(3);
+    tabBar.style.transform = `translateY(${(16 * pBottomOut).toFixed(2)}px)`;
+    tabBar.style.pointerEvents = pBottomOut > 0.4 ? 'none' : 'auto';
+
+    const pInputGlide = iosSpringSilky(tMs, 620, 96);
+    inputPillWrap.style.transform = `translateY(${(60 * pInputGlide).toFixed(2)}px)`;
+    bottomFade.style.height = `${lerp(198, 96, pBottomOut).toFixed(1)}px`;
+  }
+
+  function applyChromeExit(tMs) {
+    // Exact mirror of reference video Transition 2 (t2_sheet & t2_topbar):
+    // 1. Background blur veil holds briefly while bubbles initiate return, clears smoothly 95..380ms
+    const pVeilOut = easeOutQuart(subProgress(tMs, 95, 380));
+    mainScroll.style.filter = `blur(${(26 * (1 - pVeilOut)).toFixed(2)}px)`;
+    backdropVeil.style.opacity = (1 - pVeilOut).toFixed(3);
+
+    // 2. Top-left pill & center title de-blur back in 165..385ms
+    const pTopIn = easeOutQuart(subProgress(tMs, 165, 385));
+    navLeft.style.opacity = pTopIn.toFixed(3);
+    navLeft.style.filter = `blur(${(10 * (1 - pTopIn)).toFixed(2)}px)`;
+    navLeft.style.transform = `scale(${lerp(0.92, 1, pTopIn).toFixed(3)})`;
+    navLeft.style.pointerEvents = pTopIn > 0.5 ? 'auto' : 'none';
+
+    navCenter.style.opacity = pTopIn.toFixed(3);
+    navCenter.style.filter = `blur(${(10 * (1 - pTopIn)).toFixed(2)}px)`;
+    navCenter.style.transform = `translate(-50%, -50%) scale(${lerp(0.94, 1, pTopIn).toFixed(3)})`;
+
+    // 3. Top-right button: × blurs out 60..172ms -> blank pill expands 44..92px -> [📞 🔊] de-blurs in 182..370ms
+    const pCloseOut = smootherstep(subProgress(tMs, 60, 172));
+    navRightClose.style.opacity = (1 - pCloseOut).toFixed(3);
+    navRightClose.style.filter = `blur(${(8 * pCloseOut).toFixed(2)}px)`;
+    navRightClose.style.transform = `scale(${lerp(1, 0.70, pCloseOut).toFixed(3)})`;
+
+    const pWidthBack = iosSpringSilky(Math.max(0, tMs - 80), 440, 70);
+    navRight.style.width = `${lerp(44, 92, pWidthBack).toFixed(2)}px`;
+
+    const pNormIn = easeOutQuart(subProgress(tMs, 182, 370));
+    navRightNormal.style.opacity = pNormIn.toFixed(3);
+    navRightNormal.style.filter = `blur(${(8 * (1 - pNormIn)).toFixed(2)}px)`;
+    navRightNormal.style.transform = `scale(${lerp(0.80, 1, pNormIn).toFixed(3)})`;
+
+    // 4. Bottom chips + tab bar rise back in; input bar glides up in exact unison with returning bubbles
+    const pBottomIn = easeOutQuart(subProgress(tMs, 145, 385));
+    quickChips.style.opacity = pBottomIn.toFixed(3);
+    quickChips.style.transform = `translateY(${(14 * (1 - pBottomIn)).toFixed(2)}px)`;
+    quickChips.style.pointerEvents = pBottomIn > 0.5 ? 'auto' : 'none';
+
+    tabBar.style.opacity = pBottomIn.toFixed(3);
+    tabBar.style.transform = `translateY(${(16 * (1 - pBottomIn)).toFixed(2)}px)`;
+    tabBar.style.pointerEvents = pBottomIn > 0.5 ? 'auto' : 'none';
+
+    const pInputBack = iosSpringSilky(tMs, 580, 90);
+    inputPillWrap.style.transform = `translateY(${(60 * (1 - pInputBack)).toFixed(2)}px)`;
+    bottomFade.style.height = `${lerp(96, 198, pBottomIn).toFixed(1)}px`;
+  }
+
+  // ==================== ENTER CLUSTER ANIMATION (图2 -> 图4 -> 图3) ====================
+  // Preserves exact position of the clicked message (M5) in-place (0.00px vertical shift)!
+  let savedMainScrollTop = 0;
+
+  function enterCluster() {
+    if (mode !== 'normal') return;
+    mode = 'entering';
+    quoteTrigger.classList.remove('hint-pulse');
+
+    // Save exact original scroll position so Exit ALWAYS returns here regardless of thread scrolling
+    savedMainScrollTop = mainScroll.scrollTop;
+
+    // 1. Measure live screen rects of related items in #main-scroll BEFORE locking
+    const phoneRect = phone.getBoundingClientRect();
+    const fromRects = {};
+    for (const k of REL_KEYS) {
+      fromRects[k] = mainRelEls[k].getBoundingClientRect();
+    }
+    const m5FromRect = mainM5Bubble.getBoundingClientRect();
+    const mainM5BottomInPhone = fromRects.m5.bottom - phoneRect.top;
+
+    // 2. Lock background #main-scroll so blurred original chat NEVER scrolls
+    mainScroll.classList.add('locked');
+
+    // 3. Prepare #thread-scroll with M5 pinned IN PLACE at its exact screen bottom coordinate!
+    threadM5Bubble.style.width = '';
+    threadM5Quote.style.display = 'none';
+    threadM5Quote.style.height = '0px';
+    threadM5Quote.style.marginBottom = '0px';
+    threadM5Quote.style.opacity = '0';
+    for (const k of REL_KEYS) {
+      threadRelEls[k].style.transform = 'none';
+      threadRelEls[k].style.opacity = '1';
+    }
+
+    threadScroll.classList.add('active', 'animating');
+    threadScroll.style.opacity = '1';
+    threadScroll.scrollTop = computePinnedThreadScrollTop(mainM5BottomInPhone);
+
+    const toRects = {};
+    for (const k of REL_KEYS) {
+      toRects[k] = threadRelEls[k].getBoundingClientRect();
+    }
+    const m5ToRect = threadM5Bubble.getBoundingClientRect();
+    // Exact height difference between quoted M5 and compact M5
+    const quoteTotalH = Math.max(0, m5FromRect.height - m5ToRect.height);
+    const quoteRowH = Math.max(0, quoteTotalH - 6);
+    const quoteRowGap = quoteTotalH - quoteRowH;
+
+    // Show collapsible quote for morphing
+    threadM5Quote.style.display = 'flex';
+
+    // 4. Compute exact FLIP vertical deltas (M5 uses bottom-anchored delta so clicked message stays 0.00px pinned!)
+    const deltas = {};
+    for (const k of REL_KEYS) {
+      let dy = (k === 'm5')
+        ? (fromRects.m5.bottom - toRects.m5.bottom)
+        : (fromRects[k].top - toRects[k].top);
+      const fromVisible = fromRects[k].bottom > phoneRect.top - 40 && fromRects[k].top < phoneRect.bottom + 40;
+      if (!fromVisible) {
+        if (dy < -560) dy = -560;
+        if (dy > 560) dy = 560;
+      }
+      deltas[k] = dy;
+    }
+
+    const DURATION = 600; // Full 60fps iOS silky settling tail (measured f004 -> f040 = 600ms)
+    const startTime = performance.now();
+
+    function frame(now) {
+      const tMs = (now - startTime) * speedMultiplier;
+      const pPos = iosSpringSilky(tMs, DURATION, 94);
+
+      if (tMs >= 80 && tMs <= 265) {
+        setPhase('mid', '图4 · 蒙层过渡 & 按钮形变');
+      } else if (tMs > 265) {
+        setPhase('clustered', '图3/图5 · 相关消息聚合态');
+      }
+
+      // Apply chrome transitions (blur veil, top-right morphing pill, bottom glide)
+      applyChromeEnter(tMs);
+
+      // Collapse quote bar & narrow M5 width in EXACT harmonic unison with pPos
+      const pMorph = pPos;
+      const curW = lerp(m5FromRect.width, m5ToRect.width, pMorph);
+      const curQuoteFrac = 1 - pMorph;
+      const curQuoteLayoutH = quoteTotalH * curQuoteFrac;
+
+      threadM5Bubble.style.width = `${curW.toFixed(2)}px`;
+      threadM5Quote.style.height = `${(quoteRowH * curQuoteFrac).toFixed(2)}px`;
+      threadM5Quote.style.marginBottom = `${(quoteRowGap * curQuoteFrac).toFixed(2)}px`;
+      threadM5Quote.style.opacity = (1 - easeOutQuart(subProgress(tMs, 8, 145))).toFixed(3);
+
+      // FLIP every related message along exact iOS silky spring.
+      // M5 & M6 both subtract curQuoteLayoutH so:
+      //   - M5's main text ("鼻炎持续了两个月，最近又开始了") stays 0.00px rock-solid in place!
+      //   - M6 below it experiences 0.00px layout reflow jump!
+      for (const k of REL_KEYS) {
+        let y = deltas[k] * (1 - pPos);
+        if (k === 'm5' || k === 'm6') y -= curQuoteLayoutH;
+        threadRelEls[k].style.transform = `translate3d(0, ${y.toFixed(2)}px, 0)`;
+      }
+
+      if (tMs < DURATION) {
+        rafId = requestAnimationFrame(frame);
+      } else {
+        // Settle cleanly with 0.00px jump
+        applyChromeEnter(DURATION);
+        for (const k of REL_KEYS) {
+          threadRelEls[k].style.transform = '';
+        }
+        threadM5Bubble.style.width = '';
+        threadM5Quote.style.display = 'none';
+        threadM5Quote.style.height = '0px';
+        threadM5Quote.style.marginBottom = '0px';
+        threadM5Quote.style.opacity = '0';
+        threadScroll.classList.remove('animating');
+        mode = 'clustered';
+        setPhase('clustered', '图3/图5 · 可滑动查看聚合消息');
+        rafId = null;
+      }
+    }
+
+    rafId = requestAnimationFrame(frame);
+  }
+
+  // ==================== EXIT CLUSTER ANIMATION (图3/图5 -> 进入筛选时的原位置) ====================
+  function exitCluster() {
+    if (mode !== 'clustered') return;
+    mode = 'exiting';
+    threadScroll.classList.add('animating');
+
+    // Guarantee #main-scroll is at the exact saved scroll position from when clustering was entered
+    mainScroll.scrollTop = savedMainScrollTop;
+
+    // 1. Measure CURRENT live positions in #thread-scroll (works regardless of how far user scrolled 图5!)
+    //    and exact TARGET positions in #main-scroll at savedMainScrollTop!
+    const phoneRect = phone.getBoundingClientRect();
+    const fromRects = {};
+    const toRects = {};
+    for (const k of REL_KEYS) {
+      fromRects[k] = threadRelEls[k].getBoundingClientRect();
+      toRects[k] = mainRelEls[k].getBoundingClientRect();
+    }
+    const m5FromRect = threadM5Bubble.getBoundingClientRect();
+    const m5ToRect = mainM5Bubble.getBoundingClientRect();
+    const quoteTotalH = Math.max(0, m5ToRect.height - m5FromRect.height);
+    const quoteRowH = Math.max(0, quoteTotalH - 6);
+    const quoteRowGap = quoteTotalH - quoteRowH;
+
+    threadM5Quote.style.display = 'flex';
+    threadM5Quote.style.height = '0px';
+    threadM5Quote.style.marginBottom = '0px';
+    threadM5Quote.style.opacity = '0';
+
+    // Exact unclamped deltas for all visible target slots; M5 uses bottom-anchored delta for 0.00px symmetry!
+    const deltas = {};
+    for (const k of REL_KEYS) {
+      let dy = (k === 'm5')
+        ? (toRects.m5.bottom - fromRects.m5.bottom)
+        : (toRects[k].top - fromRects[k].top);
+      const toVisible = toRects[k].bottom > phoneRect.top - 40 && toRects[k].top < phoneRect.bottom + 40;
+      if (!toVisible) {
+        if (dy < -640) dy = -640;
+        if (dy > 640) dy = 640;
+      }
+      deltas[k] = dy;
+    }
+
+    const DURATION = 580; // Full 60fps iOS silky return tail (measured f135 -> f168 = 550ms)
+    const startTime = performance.now();
+
+    function frame(now) {
+      const tMs = (now - startTime) * speedMultiplier;
+      const pPos = iosSpringSilky(tMs, DURATION, 90);
+
+      if (tMs >= 80 && tMs <= 265) {
+        setPhase('mid', '图4 · 还原蒙层 & 按钮形变');
+      } else if (tMs > 265) {
+        setPhase('', '图2 · 回到进入筛选时的原位置');
+      }
+
+      // Fade out duplicate related slots in #main-scroll while backdrop is STILL heavily blurred (0..90ms)
+      const pHideOrig = easeOutQuart(subProgress(tMs, 0, 90));
+      const origSlotOp = (1 - pHideOrig).toFixed(3);
+      for (const k of REL_KEYS) {
+        mainRelEls[k].style.opacity = origSlotOp;
+      }
+
+      // Apply reverse chrome transitions
+      applyChromeExit(tMs);
+
+      // Expand M5 width & quote bar back in EXACT harmonic unison with pPos
+      const pExpand = pPos;
+      const curQuoteLayoutH = quoteTotalH * pExpand;
+      threadM5Bubble.style.width = `${lerp(m5FromRect.width, m5ToRect.width, pExpand).toFixed(2)}px`;
+      threadM5Quote.style.height = `${(quoteRowH * pExpand).toFixed(2)}px`;
+      threadM5Quote.style.marginBottom = `${(quoteRowGap * pExpand).toFixed(2)}px`;
+      threadM5Quote.style.opacity = easeOutQuart(subProgress(tMs, 75, 290)).toFixed(3);
+
+      // FLIP messages back to their exact 0.00px saved coordinates in #main-scroll.
+      // M5 & M6 both subtract curQuoteLayoutH so expansion causes ZERO drift on M5's main text or M6!
+      for (const k of REL_KEYS) {
+        let y = deltas[k] * pPos;
+        if (k === 'm5' || k === 'm6') y -= curQuoteLayoutH;
+        threadRelEls[k].style.transform = `translate3d(0, ${y.toFixed(2)}px, 0)`;
+      }
+
+      if (tMs < DURATION) {
+        rafId = requestAnimationFrame(frame);
+      } else {
+        // Atomic 0.00px pixel-exact handoff in a single frame — ZERO fade ghost, ZERO snap!
+        applyChromeExit(DURATION);
+        mainScroll.style.filter = '';
+        backdropVeil.style.opacity = '0';
+        for (const k of REL_KEYS) {
+          mainRelEls[k].style.opacity = '';
+          threadRelEls[k].style.transform = '';
+        }
+        mainScroll.classList.remove('locked');
+        mainScroll.scrollTop = savedMainScrollTop;
+
+        threadScroll.classList.remove('active', 'animating');
+        threadScroll.style.opacity = '1';
+        threadM5Bubble.style.width = '';
+        threadM5Quote.style.display = 'none';
+        threadM5Quote.style.height = '0px';
+        threadM5Quote.style.marginBottom = '0px';
+        threadM5Quote.style.opacity = '0';
+
+        mode = 'normal';
+        setPhase('', '图1/图2 · 原对话可滑动');
+        rafId = null;
+      }
+    }
+
+    rafId = requestAnimationFrame(frame);
+  }
+
+  // ==================== EVENT BINDINGS ====================
+  // 1. Click quote area on M5 -> enter aggregated cluster
+  quoteTrigger.addEventListener('click', e => {
+    e.stopPropagation();
+    if (lastDragDist > 6) return;
+    enterCluster();
+  });
+  quoteTrigger.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      enterCluster();
+    }
+  });
+
+  // 2. Click top-right close button (when clustered) -> exit back to 图2
+  navRight.addEventListener('click', e => {
+    e.stopPropagation();
+    if (mode === 'clustered') {
+      exitCluster();
+    }
+  });
+
+  // 3. Click ANY blank area in aggregated view -> exit back to 图2
+  //    (Clicks inside bubbles, AI cards, or input bar do NOT dismiss; drags do NOT dismiss)
+  threadScroll.addEventListener('click', e => {
+    if (mode !== 'clustered') return;
+    if (lastDragDist > 6) return;
+    const hitMessage = e.target.closest('.user-bubble, .ai-card, .input-pill-bar');
+    if (!hitMessage) {
+      exitCluster();
+    }
+  });
+
+  // 4. Studio controls outside phone
+  document.querySelectorAll('.studio-btn[data-speed]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.studio-btn[data-speed]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      speedMultiplier = parseFloat(btn.dataset.speed);
+    });
+  });
+
+  btnToggle.addEventListener('click', () => {
+    if (mode === 'normal') enterCluster();
+    else if (mode === 'clustered') exitCluster();
+  });
+
+  btnReset.addEventListener('click', () => {
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    mode = 'normal';
+    applyChromeExit(580);
+    mainScroll.style.filter = '';
+    backdropVeil.style.opacity = '0';
+    for (const k of REL_KEYS) {
+      mainRelEls[k].style.opacity = '';
+      threadRelEls[k].style.transform = '';
+    }
+    mainScroll.classList.remove('locked');
+    threadScroll.classList.remove('active', 'animating');
+    threadScroll.style.opacity = '1';
+    threadM5Bubble.style.width = '';
+    threadM5Quote.style.display = 'none';
+    scrollToFig2(false);
+    quoteTrigger.classList.add('hint-pulse');
+    setPhase('', '图2 · 原对话初始视角');
+  });
+
+  // 5. Escape key also dismisses aggregated view
+  window.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && mode === 'clustered') {
+      exitCluster();
+    }
+  });
+
+  // ==================== INITIALIZATION ====================
+  // Position initial viewport to exact 图2 after layout & image decode
+  function initPosition() {
+    scrollToFig2(false);
+  }
+  window.addEventListener('load', initPosition);
+  requestAnimationFrame(initPosition);
+})();
+</script>
+</body>
+</html>
