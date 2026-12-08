@@ -1450,11 +1450,11 @@
       toRects[k] = threadRelEls[k].getBoundingClientRect();
     }
 
-    // 4. Compute exact FLIP vertical deltas; M5 directly replaces as new compact bubble with a subtle downward glide (-14px -> 0)
+    // 4. Compute exact FLIP vertical deltas; M5 directly replaces as new compact bubble with subtle downward glide (-10px -> 0) + soft rack-focus
     const deltas = {};
     for (const k of REL_KEYS) {
       let dy = (k === 'm5')
-        ? (fromRects.m5.bottom - toRects.m5.bottom - 14)
+        ? (fromRects.m5.bottom - toRects.m5.bottom - 10)
         : (fromRects[k].top - toRects[k].top);
       const fromVisible = fromRects[k].bottom > phoneRect.top - 40 && fromRects[k].top < phoneRect.bottom + 40;
       if (!fromVisible) {
@@ -1478,7 +1478,9 @@
       }
 
       applyChromeEnter(tMs);
-      threadRelEls.m5.style.opacity = lerp(0.15, 1, easeOutQuart(subProgress(tMs, 0, 140))).toFixed(3);
+      const pM5In = easeOutQuart(subProgress(tMs, 0, 180));
+      threadRelEls.m5.style.opacity = pM5In.toFixed(3);
+      threadRelEls.m5.style.filter = `blur(${(3.5 * (1 - pM5In)).toFixed(2)}px)`;
 
       for (const k of REL_KEYS) {
         const y = deltas[k] * (1 - pPos);
@@ -1492,6 +1494,7 @@
         for (const k of REL_KEYS) {
           threadRelEls[k].style.transform = '';
           threadRelEls[k].style.opacity = '1';
+          threadRelEls[k].style.filter = '';
         }
         threadScroll.classList.remove('animating');
         mode = 'clustered';
@@ -1519,10 +1522,12 @@
       toRects[k] = mainRelEls[k].getBoundingClientRect();
     }
 
+    const m5DyRaw = toRects.m5.bottom - fromRects.m5.bottom;
+    const m5Scrolled = Math.abs(m5DyRaw) > 6;
     const deltas = {};
     for (const k of REL_KEYS) {
       let dy = (k === 'm5')
-        ? (toRects.m5.bottom - fromRects.m5.bottom - 12)
+        ? (m5Scrolled ? m5DyRaw : -6)
         : (toRects[k].top - fromRects[k].top);
       const toVisible = toRects[k].bottom > phoneRect.top - 40 && toRects[k].top < phoneRect.bottom + 40;
       if (!toVisible) {
@@ -1547,15 +1552,14 @@
 
       const origHideOp = (1 - easeOutQuart(subProgress(tMs, 0, 90))).toFixed(3);
       for (const k of REL_KEYS) {
-        if (k === 'm5') {
-          mainRelEls.m5.style.opacity = easeOutQuart(subProgress(tMs, 150, 340)).toFixed(3);
-        } else {
-          mainRelEls[k].style.opacity = origHideOp;
-        }
+        if (k === 'm5') mainRelEls.m5.style.opacity = '1';
+        else mainRelEls[k].style.opacity = origHideOp;
       }
 
       applyChromeExit(tMs);
-      threadRelEls.m5.style.opacity = (1 - easeOutQuart(subProgress(tMs, 140, 320))).toFixed(3);
+      const pM5Out = smootherstep(subProgress(tMs, m5Scrolled ? 120 : 45, m5Scrolled ? 340 : 265));
+      threadRelEls.m5.style.opacity = (1 - pM5Out).toFixed(3);
+      threadRelEls.m5.style.filter = `blur(${(5 * pM5Out).toFixed(2)}px)`;
 
       for (const k of REL_KEYS) {
         const y = deltas[k] * pPos;
@@ -1572,6 +1576,7 @@
           mainRelEls[k].style.opacity = '';
           threadRelEls[k].style.transform = '';
           threadRelEls[k].style.opacity = '1';
+          threadRelEls[k].style.filter = '';
         }
         mainScroll.classList.remove('locked');
         mainScroll.scrollTop = savedMainScrollTop;
