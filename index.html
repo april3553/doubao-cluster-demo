@@ -1173,15 +1173,15 @@ window.__ASSETS = {"portrait":"data:image/jpeg;base64,/9j//gAQTGF2YzYyLjI4LjEwMQ
       navRightClose.style.opacity = pCloseIn.toFixed(3);
       navRightClose.style.filter = `blur(${(8 * (1 - pCloseIn)).toFixed(2)}px)`;
       navRightClose.style.transform = `scale(${lerp(0.70, 1, pCloseIn).toFixed(3)})`;
-      const pBottomOut = easeOutQuart(subProgress(tMs, 18, 225));
-      quickChips.style.opacity = (1 - pBottomOut).toFixed(3);
-      quickChips.style.transform = `translateY(${(14 * pBottomOut).toFixed(2)}px)`;
-      quickChips.style.pointerEvents = pBottomOut > 0.4 ? 'none' : 'auto';
-      tabBar.style.opacity = (1 - pBottomOut).toFixed(3);
-      tabBar.style.transform = `translateY(${(16 * pBottomOut).toFixed(2)}px)`;
-      tabBar.style.pointerEvents = pBottomOut > 0.4 ? 'none' : 'auto';
-      inputPillWrap.style.transform = `translateY(${(60 * iosSpringSilky(tMs, 600, 94)).toFixed(2)}px)`;
-      bottomFade.style.height = `${lerp(198, 96, pBottomOut).toFixed(1)}px`;
+      // Bottom tab/chips & input bar: switch directly with NO animation
+      quickChips.style.opacity = '0';
+      quickChips.style.transform = '';
+      quickChips.style.pointerEvents = 'none';
+      tabBar.style.opacity = '0';
+      tabBar.style.transform = '';
+      tabBar.style.pointerEvents = 'none';
+      inputPillWrap.style.transform = 'translateY(60px)';
+      bottomFade.style.height = '96px';
     }
 
     function applyChromeExit(tMs) {
@@ -1205,15 +1205,15 @@ window.__ASSETS = {"portrait":"data:image/jpeg;base64,/9j//gAQTGF2YzYyLjI4LjEwMQ
       navRightNormal.style.opacity = pNormIn.toFixed(3);
       navRightNormal.style.filter = `blur(${(8 * (1 - pNormIn)).toFixed(2)}px)`;
       navRightNormal.style.transform = `scale(${lerp(0.80, 1, pNormIn).toFixed(3)})`;
-      const pBottomIn = easeOutQuart(subProgress(tMs, 145, 385));
-      quickChips.style.opacity = pBottomIn.toFixed(3);
-      quickChips.style.transform = `translateY(${(14 * (1 - pBottomIn)).toFixed(2)}px)`;
-      quickChips.style.pointerEvents = pBottomIn > 0.5 ? 'auto' : 'none';
-      tabBar.style.opacity = pBottomIn.toFixed(3);
-      tabBar.style.transform = `translateY(${(16 * (1 - pBottomIn)).toFixed(2)}px)`;
-      tabBar.style.pointerEvents = pBottomIn > 0.5 ? 'auto' : 'none';
-      inputPillWrap.style.transform = `translateY(${(60 * (1 - iosSpringSilky(tMs, 580, 90))).toFixed(2)}px)`;
-      bottomFade.style.height = `${lerp(96, 198, pBottomIn).toFixed(1)}px`;
+      // Bottom tab/chips & input bar: restore directly with NO animation
+      quickChips.style.opacity = '1';
+      quickChips.style.transform = '';
+      quickChips.style.pointerEvents = 'auto';
+      tabBar.style.opacity = '1';
+      tabBar.style.transform = '';
+      tabBar.style.pointerEvents = 'auto';
+      inputPillWrap.style.transform = '';
+      bottomFade.style.height = '198px';
     }
 
     function enterCluster() {
@@ -1623,12 +1623,12 @@ window.__ASSETS = {"portrait":"data:image/jpeg;base64,/9j//gAQTGF2YzYyLjI4LjEwMQ
       navRightClose.style.opacity = pCloseIn.toFixed(3);
       navRightClose.style.filter = `blur(${(8 * (1 - pCloseIn)).toFixed(2)}px)`;
       navRightClose.style.transform = `scale(${lerp(0.68, 1, pCloseIn).toFixed(3)})`;
-      const pDockOut = easeOutQuart(subProgress(tMs, 18, 225));
-      dockWrap.style.opacity = (1 - pDockOut).toFixed(3);
-      dockWrap.style.transform = `translateY(${(16 * pDockOut).toFixed(2)}px)`;
-      dockWrap.style.pointerEvents = pDockOut > 0.4 ? 'none' : 'auto';
-      inputWrap.style.transform = `translateY(${(68 * iosSpringSilky(tMs, 600, 94)).toFixed(2)}px)`;
-      bottomFade.style.height = `${lerp(184, 96, pDockOut).toFixed(1)}px`;
+      // Bottom dock & input bar: switch directly with NO animation
+      dockWrap.style.opacity = '0';
+      dockWrap.style.transform = '';
+      dockWrap.style.pointerEvents = 'none';
+      inputWrap.style.transform = 'translateY(68px)';
+      bottomFade.style.height = '96px';
     }
 
     function applyChromeExit(tMs) {
@@ -1656,12 +1656,12 @@ window.__ASSETS = {"portrait":"data:image/jpeg;base64,/9j//gAQTGF2YzYyLjI4LjEwMQ
       navRightNormal.style.opacity = pNormIn.toFixed(3);
       navRightNormal.style.filter = `blur(${(8 * (1 - pNormIn)).toFixed(2)}px)`;
       navRightNormal.style.transform = `scale(${lerp(0.72, 1, pNormIn).toFixed(3)})`;
-      const pDockIn = easeOutQuart(subProgress(tMs, 145, 385));
-      dockWrap.style.opacity = pDockIn.toFixed(3);
-      dockWrap.style.transform = `translateY(${(16 * (1 - pDockIn)).toFixed(2)}px)`;
-      dockWrap.style.pointerEvents = pDockIn > 0.5 ? 'auto' : 'none';
-      inputWrap.style.transform = `translateY(${(68 * (1 - iosSpringSilky(tMs, 580, 90))).toFixed(2)}px)`;
-      bottomFade.style.height = `${lerp(96, 184, pDockIn).toFixed(1)}px`;
+      // Bottom dock & input bar: restore directly with NO animation
+      dockWrap.style.opacity = '1';
+      dockWrap.style.transform = '';
+      dockWrap.style.pointerEvents = 'auto';
+      inputWrap.style.transform = '';
+      bottomFade.style.height = '184px';
     }
 
     function enterFilter(anchorKey = 'w3') {
