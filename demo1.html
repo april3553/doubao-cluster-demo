@@ -1362,19 +1362,17 @@
     navRightClose.style.filter = `blur(${(8 * (1 - pCloseIn)).toFixed(2)}px)`;
     navRightClose.style.transform = `scale(${lerp(0.70, 1, pCloseIn).toFixed(3)})`;
 
-    // 4. Bottom chips + tab bar tuck down & fade out; Input bar glides smoothly in exact harmony with bubbles
-    const pBottomOut = easeOutQuart(subProgress(tMs, 18, 225));
-    quickChips.style.opacity = (1 - pBottomOut).toFixed(3);
-    quickChips.style.transform = `translateY(${(14 * pBottomOut).toFixed(2)}px)`;
-    quickChips.style.pointerEvents = pBottomOut > 0.4 ? 'none' : 'auto';
+    // 4. Bottom chips + tab bar + input bar: switch directly with NO animation
+    quickChips.style.opacity = '0';
+    quickChips.style.transform = '';
+    quickChips.style.pointerEvents = 'none';
 
-    tabBar.style.opacity = (1 - pBottomOut).toFixed(3);
-    tabBar.style.transform = `translateY(${(16 * pBottomOut).toFixed(2)}px)`;
-    tabBar.style.pointerEvents = pBottomOut > 0.4 ? 'none' : 'auto';
+    tabBar.style.opacity = '0';
+    tabBar.style.transform = '';
+    tabBar.style.pointerEvents = 'none';
 
-    const pInputGlide = iosSpringSilky(tMs, 620, 96);
-    inputPillWrap.style.transform = `translateY(${(60 * pInputGlide).toFixed(2)}px)`;
-    bottomFade.style.height = `${lerp(198, 96, pBottomOut).toFixed(1)}px`;
+    inputPillWrap.style.transform = 'translateY(60px)';
+    bottomFade.style.height = '96px';
   }
 
   function applyChromeExit(tMs) {
@@ -1409,19 +1407,17 @@
     navRightNormal.style.filter = `blur(${(8 * (1 - pNormIn)).toFixed(2)}px)`;
     navRightNormal.style.transform = `scale(${lerp(0.80, 1, pNormIn).toFixed(3)})`;
 
-    // 4. Bottom chips + tab bar rise back in; input bar glides up in exact unison with returning bubbles
-    const pBottomIn = easeOutQuart(subProgress(tMs, 145, 385));
-    quickChips.style.opacity = pBottomIn.toFixed(3);
-    quickChips.style.transform = `translateY(${(14 * (1 - pBottomIn)).toFixed(2)}px)`;
-    quickChips.style.pointerEvents = pBottomIn > 0.5 ? 'auto' : 'none';
+    // 4. Bottom chips + tab bar + input bar: restore directly with NO animation
+    quickChips.style.opacity = '1';
+    quickChips.style.transform = '';
+    quickChips.style.pointerEvents = 'auto';
 
-    tabBar.style.opacity = pBottomIn.toFixed(3);
-    tabBar.style.transform = `translateY(${(16 * (1 - pBottomIn)).toFixed(2)}px)`;
-    tabBar.style.pointerEvents = pBottomIn > 0.5 ? 'auto' : 'none';
+    tabBar.style.opacity = '1';
+    tabBar.style.transform = '';
+    tabBar.style.pointerEvents = 'auto';
 
-    const pInputBack = iosSpringSilky(tMs, 580, 90);
-    inputPillWrap.style.transform = `translateY(${(60 * (1 - pInputBack)).toFixed(2)}px)`;
-    bottomFade.style.height = `${lerp(96, 198, pBottomIn).toFixed(1)}px`;
+    inputPillWrap.style.transform = '';
+    bottomFade.style.height = '198px';
   }
 
   // ==================== ENTER CLUSTER ANIMATION (图2 -> 图4 -> 图3) ====================
