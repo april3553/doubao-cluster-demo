@@ -1040,16 +1040,21 @@
 
   // ==================== SHARED SPRING MATH & RESPONSIVE TRIPLE SCALE ====================
   let speedMultiplier = 1;
+  const ENTER_DURATION = 380;
+  const EXIT_DURATION = 360;
+  const ENTER_OMEGA = 0.022;
+  const EXIT_OMEGA = 0.0235;
   const clamp01 = v => v < 0 ? 0 : (v > 1 ? 1 : v);
   const lerp = (a, b, t) => a + (b - a) * t;
   const subProgress = (tMs, startMs, endMs) => clamp01((tMs - startMs) / (endMs - startMs));
   const smootherstep = x => { x = clamp01(x); return x * x * x * (x * (x * 6 - 15) + 10); };
   const easeOutQuart = x => 1 - Math.pow(1 - clamp01(x), 4);
-  const iosSpringSilky = (tMs, durationMs = 600, tau = 94) => {
+  // True iOS critically-damped spring calibrated to reference video (t1_sheet / t2_sheet)
+  const iosSpringSilky = (tMs, durationMs = ENTER_DURATION, omega = ENTER_OMEGA) => {
     if (tMs <= 0) return 0;
     if (tMs >= durationMs) return 1;
-    let rem = Math.exp(-tMs / tau);
-    const tailStart = durationMs * 0.70;
+    let rem = (1 + omega * tMs) * Math.exp(-omega * tMs);
+    const tailStart = durationMs * 0.78;
     if (tMs > tailStart) {
       const s = (tMs - tailStart) / (durationMs - tailStart);
       rem *= (1 - s * s * (3 - 2 * s));
@@ -1095,9 +1100,10 @@
       }
     }
     el.addEventListener('pointerdown', e => {
+      dragTracker.dist = 0;
       if (e.pointerType !== 'mouse' || e.button !== 0) return;
       if (el.classList.contains('locked') || el.classList.contains('animating')) return;
-      stopM(); isDown = true; pointerId = e.pointerId; captured = false; dragTracker.dist = 0;
+      stopM(); isDown = true; pointerId = e.pointerId; captured = false;
       startY = lastY = e.clientY; lastTime = performance.now();
       startScroll = el.scrollTop; velocity = 0; el.classList.add('dragging');
     });
@@ -1165,10 +1171,10 @@
     };
 
     function applyChromeEnter(tMs) {
-      const pVeil = easeOutQuart(subProgress(tMs, 35, 290));
+      const pVeil = easeOutQuart(subProgress(tMs, 15, 195));
       mainScroll.style.filter = `blur(${(26 * pVeil).toFixed(2)}px)`;
       backdropVeil.style.opacity = pVeil.toFixed(3);
-      const pTopOut = smootherstep(subProgress(tMs, 55, 245));
+      const pTopOut = smootherstep(subProgress(tMs, 30, 155));
       navLeft.style.opacity = (1 - pTopOut).toFixed(3);
       navLeft.style.filter = `blur(${(10 * pTopOut).toFixed(2)}px)`;
       navLeft.style.transform = `scale(${lerp(1, 0.92, pTopOut).toFixed(3)})`;
@@ -1176,12 +1182,12 @@
       navCenter.style.opacity = (1 - pTopOut).toFixed(3);
       navCenter.style.filter = `blur(${(10 * pTopOut).toFixed(2)}px)`;
       navCenter.style.transform = `translate(-50%, -50%) scale(${lerp(1, 0.94, pTopOut).toFixed(3)})`;
-      navRight.style.width = `${lerp(92, 44, iosSpringSilky(Math.max(0, tMs - 38), 440, 68)).toFixed(2)}px`;
-      const pNormOut = smootherstep(subProgress(tMs, 48, 146));
+      navRight.style.width = `${lerp(92, 44, iosSpringSilky(Math.max(0, tMs - 20), 300, 0.026)).toFixed(2)}px`;
+      const pNormOut = smootherstep(subProgress(tMs, 28, 96));
       navRightNormal.style.opacity = (1 - pNormOut).toFixed(3);
       navRightNormal.style.filter = `blur(${(8 * pNormOut).toFixed(2)}px)`;
       navRightNormal.style.transform = `scale(${lerp(1, 0.80, pNormOut).toFixed(3)})`;
-      const pCloseIn = easeOutQuart(subProgress(tMs, 156, 340));
+      const pCloseIn = easeOutQuart(subProgress(tMs, 98, 225));
       navRightClose.style.opacity = pCloseIn.toFixed(3);
       navRightClose.style.filter = `blur(${(8 * (1 - pCloseIn)).toFixed(2)}px)`;
       navRightClose.style.transform = `scale(${lerp(0.70, 1, pCloseIn).toFixed(3)})`;
@@ -1197,10 +1203,10 @@
     }
 
     function applyChromeExit(tMs) {
-      const pVeilOut = easeOutQuart(subProgress(tMs, 95, 380));
+      const pVeilOut = easeOutQuart(subProgress(tMs, 50, 245));
       mainScroll.style.filter = `blur(${(26 * (1 - pVeilOut)).toFixed(2)}px)`;
       backdropVeil.style.opacity = (1 - pVeilOut).toFixed(3);
-      const pTopIn = easeOutQuart(subProgress(tMs, 165, 385));
+      const pTopIn = easeOutQuart(subProgress(tMs, 100, 250));
       navLeft.style.opacity = pTopIn.toFixed(3);
       navLeft.style.filter = `blur(${(10 * (1 - pTopIn)).toFixed(2)}px)`;
       navLeft.style.transform = `scale(${lerp(0.92, 1, pTopIn).toFixed(3)})`;
@@ -1208,12 +1214,12 @@
       navCenter.style.opacity = pTopIn.toFixed(3);
       navCenter.style.filter = `blur(${(10 * (1 - pTopIn)).toFixed(2)}px)`;
       navCenter.style.transform = `translate(-50%, -50%) scale(${lerp(0.94, 1, pTopIn).toFixed(3)})`;
-      const pCloseOut = smootherstep(subProgress(tMs, 60, 172));
+      const pCloseOut = smootherstep(subProgress(tMs, 35, 110));
       navRightClose.style.opacity = (1 - pCloseOut).toFixed(3);
       navRightClose.style.filter = `blur(${(8 * pCloseOut).toFixed(2)}px)`;
       navRightClose.style.transform = `scale(${lerp(1, 0.70, pCloseOut).toFixed(3)})`;
-      navRight.style.width = `${lerp(44, 92, iosSpringSilky(Math.max(0, tMs - 80), 440, 70)).toFixed(2)}px`;
-      const pNormIn = easeOutQuart(subProgress(tMs, 182, 370));
+      navRight.style.width = `${lerp(44, 92, iosSpringSilky(Math.max(0, tMs - 48), 300, 0.026)).toFixed(2)}px`;
+      const pNormIn = easeOutQuart(subProgress(tMs, 112, 240));
       navRightNormal.style.opacity = pNormIn.toFixed(3);
       navRightNormal.style.filter = `blur(${(8 * (1 - pNormIn)).toFixed(2)}px)`;
       navRightNormal.style.transform = `scale(${lerp(0.80, 1, pNormIn).toFixed(3)})`;
@@ -1256,13 +1262,13 @@
         deltas[k] = dy;
       }
 
-      const DURATION = 600, startTime = performance.now();
+      const DURATION = ENTER_DURATION, startTime = performance.now();
       function frame(now) {
-        const tMs = (now - startTime) * speedMultiplier, pPos = iosSpringSilky(tMs, DURATION, 94), curFrac = 1 - pPos;
-        if (tMs >= 80 && tMs <= 265) setPhase('mid', '过渡 · 蒙层 & 按钮形变');
-        else if (tMs > 265) setPhase('clustered', '聚合态 · 可滚动');
+        const tMs = (now - startTime) * speedMultiplier, pPos = iosSpringSilky(tMs, DURATION, ENTER_OMEGA), curFrac = 1 - pPos;
+        if (tMs >= 50 && tMs <= 180) setPhase('mid', '过渡 · 蒙层 & 按钮形变');
+        else if (tMs > 180) setPhase('clustered', '聚合态 · 可滚动');
         applyChromeEnter(tMs);
-        const pM5In = easeOutQuart(subProgress(tMs, 0, 180));
+        const pM5In = easeOutQuart(subProgress(tMs, 0, 120));
         threadRelEls.m5.style.opacity = pM5In.toFixed(3);
         threadRelEls.m5.style.filter = `blur(${(3.5 * (1 - pM5In)).toFixed(2)}px)`;
         for (const k of REL_KEYS) {
@@ -1312,24 +1318,24 @@
         deltas[k] = dy;
       }
 
-      const DURATION = 580, startTime = performance.now();
+      const DURATION = EXIT_DURATION, startTime = performance.now();
       function frame(now) {
-        const tMs = (now - startTime) * speedMultiplier, pPos = iosSpringSilky(tMs, DURATION, 90);
-        if (tMs >= 80 && tMs <= 265) setPhase('mid', '还原 · 蒙层 & 按钮形变');
-        else if (tMs > 265) setPhase('', '原对话 · 回到原位');
+        const tMs = (now - startTime) * speedMultiplier, pPos = iosSpringSilky(tMs, DURATION, EXIT_OMEGA);
+        if (tMs >= 50 && tMs <= 180) setPhase('mid', '还原 · 蒙层 & 按钮形变');
+        else if (tMs > 180) setPhase('', '原对话 · 回到原位');
 
         // Hide ALL original related slots inside blurring #main-scroll so ZERO blurry ghost or late pop occurs!
-        const origHideOp = (1 - easeOutQuart(subProgress(tMs, 0, 75))).toFixed(3);
+        const origHideOp = (1 - easeOutQuart(subProgress(tMs, 0, 48))).toFixed(3);
         for (const k of REL_KEYS) mainRelEls[k].style.opacity = origHideOp;
 
         applyChromeExit(tMs);
 
         // Foreground compact M5 gently glides out & softens while crisp foreground original M5 glides in (zero fog hole!)
-        const pCompactOut = smootherstep(subProgress(tMs, 10, 210));
+        const pCompactOut = smootherstep(subProgress(tMs, 8, 135));
         threadRelEls.m5.style.opacity = (1 - pCompactOut).toFixed(3);
         threadRelEls.m5.style.filter = `blur(${(3 * pCompactOut).toFixed(2)}px)`;
 
-        const pOrigIn = easeOutQuart(subProgress(tMs, 55, 285));
+        const pOrigIn = easeOutQuart(subProgress(tMs, 35, 185));
         exitOrigM5.style.opacity = pOrigIn.toFixed(3);
         exitOrigM5.style.filter = `blur(${(2.5 * (1 - pOrigIn)).toFixed(2)}px)`;
         exitOrigM5.style.transform = `translate3d(0, ${(origStartOffsetY * (1 - pPos)).toFixed(2)}px, 0)`;
@@ -1397,38 +1403,38 @@
     const scrollToInit = () => { mainScroll.scrollTop = Math.max(0, mainScroll.scrollHeight - mainScroll.clientHeight); };
 
     function applyChromeEnter(tMs) {
-      const pVeil = easeOutQuart(subProgress(tMs, 35, 290));
+      const pVeil = easeOutQuart(subProgress(tMs, 15, 195));
       mainScroll.style.filter = `blur(${(26 * pVeil).toFixed(2)}px)`;
       backdropVeil.style.opacity = pVeil.toFixed(3);
-      const pLeftOut = smootherstep(subProgress(tMs, 55, 245));
+      const pLeftOut = smootherstep(subProgress(tMs, 30, 155));
       navLeft.style.opacity = (1 - pLeftOut).toFixed(3);
       navLeft.style.filter = `blur(${(10 * pLeftOut).toFixed(2)}px)`;
       navLeft.style.transform = `scale(${lerp(1, 0.90, pLeftOut).toFixed(3)})`;
       navLeft.style.pointerEvents = pLeftOut > 0.5 ? 'none' : 'auto';
-      const pNormOut = smootherstep(subProgress(tMs, 48, 146));
+      const pNormOut = smootherstep(subProgress(tMs, 28, 96));
       navRightNormal.style.opacity = (1 - pNormOut).toFixed(3);
       navRightNormal.style.filter = `blur(${(8 * pNormOut).toFixed(2)}px)`;
       navRightNormal.style.transform = `scale(${lerp(1, 0.72, pNormOut).toFixed(3)})`;
-      const pCloseIn = easeOutQuart(subProgress(tMs, 156, 340));
+      const pCloseIn = easeOutQuart(subProgress(tMs, 98, 225));
       navRightClose.style.opacity = pCloseIn.toFixed(3);
       navRightClose.style.filter = `blur(${(8 * (1 - pCloseIn)).toFixed(2)}px)`;
       navRightClose.style.transform = `scale(${lerp(0.68, 1, pCloseIn).toFixed(3)})`;
     }
 
     function applyChromeExit(tMs) {
-      const pVeilOut = easeOutQuart(subProgress(tMs, 95, 380));
+      const pVeilOut = easeOutQuart(subProgress(tMs, 50, 245));
       mainScroll.style.filter = `blur(${(26 * (1 - pVeilOut)).toFixed(2)}px)`;
       backdropVeil.style.opacity = (1 - pVeilOut).toFixed(3);
-      const pLeftIn = easeOutQuart(subProgress(tMs, 165, 385));
+      const pLeftIn = easeOutQuart(subProgress(tMs, 100, 250));
       navLeft.style.opacity = pLeftIn.toFixed(3);
       navLeft.style.filter = `blur(${(10 * (1 - pLeftIn)).toFixed(2)}px)`;
       navLeft.style.transform = `scale(${lerp(0.90, 1, pLeftIn).toFixed(3)})`;
       navLeft.style.pointerEvents = pLeftIn > 0.5 ? 'auto' : 'none';
-      const pCloseOut = smootherstep(subProgress(tMs, 60, 172));
+      const pCloseOut = smootherstep(subProgress(tMs, 35, 110));
       navRightClose.style.opacity = (1 - pCloseOut).toFixed(3);
       navRightClose.style.filter = `blur(${(8 * pCloseOut).toFixed(2)}px)`;
       navRightClose.style.transform = `scale(${lerp(1, 0.68, pCloseOut).toFixed(3)})`;
-      const pNormIn = easeOutQuart(subProgress(tMs, 182, 370));
+      const pNormIn = easeOutQuart(subProgress(tMs, 112, 240));
       navRightNormal.style.opacity = pNormIn.toFixed(3);
       navRightNormal.style.filter = `blur(${(8 * (1 - pNormIn)).toFixed(2)}px)`;
       navRightNormal.style.transform = `scale(${lerp(0.72, 1, pNormIn).toFixed(3)})`;
@@ -1459,30 +1465,30 @@
       threadR1Reply.style.display = 'block'; threadR2Quote.style.display = 'flex'; threadR3Quote.style.display = 'flex';
 
       const dyR1 = (fromRects.r1.top - toRects.r1.top) / s, dyR2 = (fromR2CardRect.top - toR2CardRect.top) / s, dyR3 = (fromRects.r3.top - toRects.r3.top) / s;
-      const DURATION = 600, startTime = performance.now();
+      const DURATION = ENTER_DURATION, startTime = performance.now();
       function frame(now) {
-        const tMs = (now - startTime) * speedMultiplier, pPos = iosSpringSilky(tMs, DURATION, 94), curFrac = 1 - pPos;
-        if (tMs >= 80 && tMs <= 265) setPhase('mid', '过渡 · 蒙层 & 按钮形变');
-        else if (tMs > 265) setPhase('clustered', '聚合态 · 图2效果');
-        const origOp = (1 - easeOutQuart(subProgress(tMs, 0, 70))).toFixed(3);
+        const tMs = (now - startTime) * speedMultiplier, pPos = iosSpringSilky(tMs, DURATION, ENTER_OMEGA), curFrac = 1 - pPos;
+        if (tMs >= 50 && tMs <= 180) setPhase('mid', '过渡 · 蒙层 & 按钮形变');
+        else if (tMs > 180) setPhase('clustered', '聚合态 · 图2效果');
+        const origOp = (1 - easeOutQuart(subProgress(tMs, 0, 48))).toFixed(3);
         for (const k of REL_KEYS) mainRelEls[k].style.opacity = origOp;
         applyChromeEnter(tMs);
         const curR1ExtraH = r1ReplyH * curFrac;
         threadR1Reply.style.height = `${Math.max(0, curR1ExtraH - 6 * curFrac).toFixed(2)}px`;
         threadR1Reply.style.marginTop = `${(6 * curFrac).toFixed(2)}px`;
-        threadR1Reply.style.opacity = (1 - easeOutQuart(subProgress(tMs, 5, 130))).toFixed(3);
+        threadR1Reply.style.opacity = (1 - easeOutQuart(subProgress(tMs, 0, 85))).toFixed(3);
         const curR2ExtraH = r2QuoteTotalH * curFrac;
         threadR2Quote.style.height = `${(r2QuoteRowH * curFrac).toFixed(2)}px`;
         threadR2Quote.style.marginBottom = `${(r2QuoteGap * curFrac).toFixed(2)}px`;
-        threadR2Quote.style.opacity = (1 - easeOutQuart(subProgress(tMs, 8, 145))).toFixed(3);
-        const pMetaIn = easeOutQuart(subProgress(tMs, 110, 320));
+        threadR2Quote.style.opacity = (1 - easeOutQuart(subProgress(tMs, 5, 95))).toFixed(3);
+        const pMetaIn = easeOutQuart(subProgress(tMs, 70, 210));
         threadR2Meta.style.opacity = pMetaIn.toFixed(3);
         threadR2Meta.style.transform = `translateY(${(4 * (1 - pMetaIn)).toFixed(2)}px)`;
         threadR2Avatar.style.transform = `translate3d(0, ${(r2MetaOffset * curFrac).toFixed(2)}px, 0)`;
         threadR3Bubble.style.width = `${lerp(r3FromW, r3ToW, pPos).toFixed(2)}px`;
         threadR3Quote.style.height = `${(r3QuoteRowH * curFrac).toFixed(2)}px`;
         threadR3Quote.style.marginBottom = `${(r3QuoteGap * curFrac).toFixed(2)}px`;
-        threadR3Quote.style.opacity = (1 - easeOutQuart(subProgress(tMs, 8, 145))).toFixed(3);
+        threadR3Quote.style.opacity = (1 - easeOutQuart(subProgress(tMs, 5, 95))).toFixed(3);
         threadRelEls.r1.style.transform = `translate3d(0, ${(dyR1 * curFrac).toFixed(2)}px, 0)`;
         threadRelEls.r2.style.transform = `translate3d(0, ${(dyR2 * curFrac - curR1ExtraH).toFixed(2)}px, 0)`;
         threadRelEls.r3.style.transform = `translate3d(0, ${(dyR3 * curFrac - curR1ExtraH - curR2ExtraH).toFixed(2)}px, 0)`;
@@ -1518,29 +1524,29 @@
       threadR3Quote.style.display = 'flex'; threadR3Quote.style.height = '0px'; threadR3Quote.style.marginBottom = '0px'; threadR3Quote.style.opacity = '0';
 
       const dyR1 = (toRects.r1.top - fromRects.r1.top) / s, dyR2 = (toR2CardRect.top - fromR2CardRect.top) / s, dyR3 = (toRects.r3.top - fromRects.r3.top) / s;
-      const DURATION = 580, startTime = performance.now();
+      const DURATION = EXIT_DURATION, startTime = performance.now();
       function frame(now) {
-        const tMs = (now - startTime) * speedMultiplier, pPos = iosSpringSilky(tMs, DURATION, 90);
-        if (tMs >= 80 && tMs <= 265) setPhase('mid', '还原 · 蒙层 & 按钮形变');
-        else if (tMs > 265) setPhase('', '原对话 · 回到原位');
+        const tMs = (now - startTime) * speedMultiplier, pPos = iosSpringSilky(tMs, DURATION, EXIT_OMEGA);
+        if (tMs >= 50 && tMs <= 180) setPhase('mid', '还原 · 蒙层 & 按钮形变');
+        else if (tMs > 180) setPhase('', '原对话 · 回到原位');
         for (const k of REL_KEYS) mainRelEls[k].style.opacity = '0';
         applyChromeExit(tMs);
         const curR1ExtraH = r1ReplyH * pPos;
         threadR1Reply.style.height = `${Math.max(0, curR1ExtraH - 6 * pPos).toFixed(2)}px`;
         threadR1Reply.style.marginTop = `${(6 * pPos).toFixed(2)}px`;
-        threadR1Reply.style.opacity = easeOutQuart(subProgress(tMs, 90, 310)).toFixed(3);
+        threadR1Reply.style.opacity = easeOutQuart(subProgress(tMs, 55, 200)).toFixed(3);
         const curR2ExtraH = r2QuoteTotalH * pPos;
         threadR2Quote.style.height = `${(r2QuoteRowH * pPos).toFixed(2)}px`;
         threadR2Quote.style.marginBottom = `${(r2QuoteGap * pPos).toFixed(2)}px`;
-        threadR2Quote.style.opacity = easeOutQuart(subProgress(tMs, 75, 290)).toFixed(3);
-        const pMetaOut = easeOutQuart(subProgress(tMs, 0, 145));
+        threadR2Quote.style.opacity = easeOutQuart(subProgress(tMs, 45, 185)).toFixed(3);
+        const pMetaOut = easeOutQuart(subProgress(tMs, 0, 95));
         threadR2Meta.style.opacity = (1 - pMetaOut).toFixed(3);
         threadR2Meta.style.transform = `translateY(${(4 * pMetaOut).toFixed(2)}px)`;
         threadR2Avatar.style.transform = `translate3d(0, ${(r2MetaOffset * pPos).toFixed(2)}px, 0)`;
         threadR3Bubble.style.width = `${lerp(r3FromW, r3ToW, pPos).toFixed(2)}px`;
         threadR3Quote.style.height = `${(r3QuoteRowH * pPos).toFixed(2)}px`;
         threadR3Quote.style.marginBottom = `${(r3QuoteGap * pPos).toFixed(2)}px`;
-        threadR3Quote.style.opacity = easeOutQuart(subProgress(tMs, 75, 290)).toFixed(3);
+        threadR3Quote.style.opacity = easeOutQuart(subProgress(tMs, 45, 185)).toFixed(3);
         threadRelEls.r1.style.transform = `translate3d(0, ${(dyR1 * pPos).toFixed(2)}px, 0)`;
         threadRelEls.r2.style.transform = `translate3d(0, ${(dyR2 * pPos - curR1ExtraH).toFixed(2)}px, 0)`;
         threadRelEls.r3.style.transform = `translate3d(0, ${(dyR3 * pPos - curR1ExtraH - curR2ExtraH).toFixed(2)}px, 0)`;
@@ -1611,27 +1617,27 @@
     const scrollToInit = () => { mainScroll.scrollTop = Math.max(0, mainScroll.scrollHeight - mainScroll.clientHeight); };
 
     function applyChromeEnter(tMs) {
-      const pVeil = easeOutQuart(subProgress(tMs, 35, 290));
+      const pVeil = easeOutQuart(subProgress(tMs, 15, 195));
       mainScroll.style.filter = `blur(${(26 * pVeil).toFixed(2)}px)`;
       backdropVeil.style.opacity = pVeil.toFixed(3);
-      const pLeftOut = smootherstep(subProgress(tMs, 55, 245));
+      const pLeftOut = smootherstep(subProgress(tMs, 30, 155));
       navLeft.style.opacity = (1 - pLeftOut).toFixed(3);
       navLeft.style.filter = `blur(${(10 * pLeftOut).toFixed(2)}px)`;
       navLeft.style.transform = `scale(${lerp(1, 0.90, pLeftOut).toFixed(3)})`;
       navLeft.style.pointerEvents = pLeftOut > 0.5 ? 'none' : 'auto';
-      const pAvaOut = smootherstep(subProgress(tMs, 42, 152));
+      const pAvaOut = smootherstep(subProgress(tMs, 25, 100));
       navAvatar.style.opacity = (1 - pAvaOut).toFixed(3);
       navAvatar.style.filter = `blur(${(10 * pAvaOut).toFixed(2)}px)`;
       navAvatar.style.transform = `translateX(-50%) scale(${lerp(1, 0.84, pAvaOut).toFixed(3)})`;
-      const pTopicIn = easeOutQuart(subProgress(tMs, 155, 345));
+      const pTopicIn = easeOutQuart(subProgress(tMs, 95, 230));
       navTopic.style.opacity = pTopicIn.toFixed(3);
       navTopic.style.filter = `blur(${(10 * (1 - pTopicIn)).toFixed(2)}px)`;
       navTopic.style.transform = `translate(-50%, -50%) scale(${lerp(0.88, 1, pTopicIn).toFixed(3)})`;
-      const pNormOut = smootherstep(subProgress(tMs, 48, 146));
+      const pNormOut = smootherstep(subProgress(tMs, 28, 96));
       navRightNormal.style.opacity = (1 - pNormOut).toFixed(3);
       navRightNormal.style.filter = `blur(${(8 * pNormOut).toFixed(2)}px)`;
       navRightNormal.style.transform = `scale(${lerp(1, 0.72, pNormOut).toFixed(3)})`;
-      const pCloseIn = easeOutQuart(subProgress(tMs, 156, 340));
+      const pCloseIn = easeOutQuart(subProgress(tMs, 98, 225));
       navRightClose.style.opacity = pCloseIn.toFixed(3);
       navRightClose.style.filter = `blur(${(8 * (1 - pCloseIn)).toFixed(2)}px)`;
       navRightClose.style.transform = `scale(${lerp(0.68, 1, pCloseIn).toFixed(3)})`;
@@ -1644,27 +1650,27 @@
     }
 
     function applyChromeExit(tMs) {
-      const pVeilOut = easeOutQuart(subProgress(tMs, 95, 380));
+      const pVeilOut = easeOutQuart(subProgress(tMs, 50, 245));
       mainScroll.style.filter = `blur(${(26 * (1 - pVeilOut)).toFixed(2)}px)`;
       backdropVeil.style.opacity = (1 - pVeilOut).toFixed(3);
-      const pLeftIn = easeOutQuart(subProgress(tMs, 165, 385));
+      const pLeftIn = easeOutQuart(subProgress(tMs, 100, 250));
       navLeft.style.opacity = pLeftIn.toFixed(3);
       navLeft.style.filter = `blur(${(10 * (1 - pLeftIn)).toFixed(2)}px)`;
       navLeft.style.transform = `scale(${lerp(0.90, 1, pLeftIn).toFixed(3)})`;
       navLeft.style.pointerEvents = pLeftIn > 0.5 ? 'auto' : 'none';
-      const pTopicOut = smootherstep(subProgress(tMs, 55, 168));
+      const pTopicOut = smootherstep(subProgress(tMs, 35, 110));
       navTopic.style.opacity = (1 - pTopicOut).toFixed(3);
       navTopic.style.filter = `blur(${(10 * pTopicOut).toFixed(2)}px)`;
       navTopic.style.transform = `translate(-50%, -50%) scale(${lerp(1, 0.88, pTopicOut).toFixed(3)})`;
-      const pAvaIn = easeOutQuart(subProgress(tMs, 178, 375));
+      const pAvaIn = easeOutQuart(subProgress(tMs, 110, 245));
       navAvatar.style.opacity = pAvaIn.toFixed(3);
       navAvatar.style.filter = `blur(${(10 * (1 - pAvaIn)).toFixed(2)}px)`;
       navAvatar.style.transform = `translateX(-50%) scale(${lerp(0.84, 1, pAvaIn).toFixed(3)})`;
-      const pCloseOut = smootherstep(subProgress(tMs, 60, 172));
+      const pCloseOut = smootherstep(subProgress(tMs, 35, 110));
       navRightClose.style.opacity = (1 - pCloseOut).toFixed(3);
       navRightClose.style.filter = `blur(${(8 * pCloseOut).toFixed(2)}px)`;
       navRightClose.style.transform = `scale(${lerp(1, 0.68, pCloseOut).toFixed(3)})`;
-      const pNormIn = easeOutQuart(subProgress(tMs, 182, 370));
+      const pNormIn = easeOutQuart(subProgress(tMs, 112, 240));
       navRightNormal.style.opacity = pNormIn.toFixed(3);
       navRightNormal.style.filter = `blur(${(8 * (1 - pNormIn)).toFixed(2)}px)`;
       navRightNormal.style.transform = `scale(${lerp(0.72, 1, pNormIn).toFixed(3)})`;
@@ -1713,15 +1719,15 @@
         deltas[k] = dy;
       }
 
-      const DURATION = 600, startTime = performance.now();
+      const DURATION = ENTER_DURATION, startTime = performance.now();
       function frame(now) {
-        const tMs = (now - startTime) * speedMultiplier, pPos = iosSpringSilky(tMs, DURATION, 94), curFrac = 1 - pPos;
-        if (tMs >= 80 && tMs <= 265) setPhase('mid', '过渡 · 蒙层 & 顶栏形变');
-        else if (tMs > 265) setPhase('clustered', '筛选态 · 点顶栏看详情');
-        const origOp = (1 - easeOutQuart(subProgress(tMs, 0, 70))).toFixed(3);
+        const tMs = (now - startTime) * speedMultiplier, pPos = iosSpringSilky(tMs, DURATION, ENTER_OMEGA), curFrac = 1 - pPos;
+        if (tMs >= 50 && tMs <= 180) setPhase('mid', '过渡 · 蒙层 & 顶栏形变');
+        else if (tMs > 180) setPhase('clustered', '筛选态 · 点顶栏看详情');
+        const origOp = (1 - easeOutQuart(subProgress(tMs, 0, 48))).toFixed(3);
         for (const k of REL_KEYS) mainRelEls[k].style.opacity = origOp;
         applyChromeEnter(tMs);
-        const tagOp = (1 - easeOutQuart(subProgress(tMs, 8, 145))).toFixed(3), curH = {};
+        const tagOp = (1 - easeOutQuart(subProgress(tMs, 5, 95))).toFixed(3), curH = {};
         for (const k of CARD_KEYS) {
           curH[k] = tagTotals[k] * curFrac;
           threadTagEls[k].style.height = `${(tagRowHs[k] * curFrac).toFixed(2)}px`;
@@ -1730,7 +1736,7 @@
         }
         const shifts = { w1_time: 0, w1: curH.w1, w2_time: curH.w1, w2: curH.w1 + curH.w2, w3_time: curH.w1 + curH.w2, w3: curH.w1 + curH.w2 + curH.w3 };
         for (const k of REL_KEYS) threadRelEls[k].style.transform = `translate3d(0, ${(deltas[k] * curFrac - shifts[k]).toFixed(2)}px, 0)`;
-        const pExtra = easeOutQuart(subProgress(tMs, 160, 440)), extraY = -(curH.w1 + curH.w2 + curH.w3) + (1 - pExtra) * 14;
+        const pExtra = easeOutQuart(subProgress(tMs, 105, 285)), extraY = -(curH.w1 + curH.w2 + curH.w3) + (1 - pExtra) * 14;
         extraEls.forEach(el => { el.style.opacity = pExtra.toFixed(3); el.style.transform = `translate3d(0, ${extraY.toFixed(2)}px, 0)`; });
         if (tMs < DURATION) rafId = requestAnimationFrame(frame);
         else {
@@ -1766,14 +1772,14 @@
         deltas[k] = dy;
       }
 
-      const DURATION = 580, startTime = performance.now();
+      const DURATION = EXIT_DURATION, startTime = performance.now();
       function frame(now) {
-        const tMs = (now - startTime) * speedMultiplier, pPos = iosSpringSilky(tMs, DURATION, 90);
-        if (tMs >= 80 && tMs <= 265) setPhase('mid', '还原 · 蒙层 & 顶栏形变');
-        else if (tMs > 265) setPhase('', '原对话 · 回到原位');
+        const tMs = (now - startTime) * speedMultiplier, pPos = iosSpringSilky(tMs, DURATION, EXIT_OMEGA);
+        if (tMs >= 50 && tMs <= 180) setPhase('mid', '还原 · 蒙层 & 顶栏形变');
+        else if (tMs > 180) setPhase('', '原对话 · 回到原位');
         for (const k of REL_KEYS) mainRelEls[k].style.opacity = '0';
         applyChromeExit(tMs);
-        const tagOp = easeOutQuart(subProgress(tMs, 75, 290)).toFixed(3), curH = {};
+        const tagOp = easeOutQuart(subProgress(tMs, 45, 185)).toFixed(3), curH = {};
         for (const k of CARD_KEYS) {
           curH[k] = tagTotals[k] * pPos;
           threadTagEls[k].style.height = `${(tagRowHs[k] * pPos).toFixed(2)}px`;
@@ -1782,7 +1788,7 @@
         }
         const shifts = { w1_time: 0, w1: curH.w1, w2_time: curH.w1, w2: curH.w1 + curH.w2, w3_time: curH.w1 + curH.w2, w3: curH.w1 + curH.w2 + curH.w3 };
         for (const k of REL_KEYS) threadRelEls[k].style.transform = `translate3d(0, ${(deltas[k] * pPos - shifts[k]).toFixed(2)}px, 0)`;
-        const pExtraOut = easeOutQuart(subProgress(tMs, 0, 150)), extraY = deltas.w3 * pPos - (curH.w1 + curH.w2 + curH.w3);
+        const pExtraOut = easeOutQuart(subProgress(tMs, 0, 95)), extraY = deltas.w3 * pPos - (curH.w1 + curH.w2 + curH.w3);
         extraEls.forEach(el => { el.style.opacity = (1 - pExtraOut).toFixed(3); el.style.transform = `translate3d(0, ${extraY.toFixed(2)}px, 0)`; });
         if (tMs < DURATION) rafId = requestAnimationFrame(frame);
         else {
@@ -1803,9 +1809,9 @@
       mode = 'entering_detail'; navTopic.classList.remove('clickable');
       detailScroll.scrollTop = 0; detailPage.classList.add('active');
       detailPage.style.transform = 'translate3d(100%, 0, 0)'; baseScene.style.transform = 'translate3d(0, 0, 0)'; baseDim.style.opacity = '0';
-      const phoneW = phone.offsetWidth || 402, DURATION = 460, startTime = performance.now();
+      const phoneW = phone.offsetWidth || 402, DURATION = 340, startTime = performance.now();
       function frame(now) {
-        const tMs = (now - startTime) * speedMultiplier, p = iosSpringSilky(tMs, DURATION, 76);
+        const tMs = (now - startTime) * speedMultiplier, p = iosSpringSilky(tMs, DURATION, 0.024);
         detailPage.style.transform = `translate3d(${(phoneW * (1 - p)).toFixed(2)}px, 0, 0)`;
         detailPage.style.boxShadow = `-10px 0 32px rgba(0, 0, 0, ${(0.12 * (1 - p * 0.7)).toFixed(3)})`;
         baseScene.style.transform = `translate3d(${(-phoneW * 0.26 * p).toFixed(2)}px, 0, 0)`;
@@ -1823,9 +1829,9 @@
     function exitDetail() {
       if (mode !== 'detail') return;
       mode = 'exiting_detail';
-      const phoneW = phone.offsetWidth || 402, DURATION = 440, startTime = performance.now();
+      const phoneW = phone.offsetWidth || 402, DURATION = 320, startTime = performance.now();
       function frame(now) {
-        const tMs = (now - startTime) * speedMultiplier, p = iosSpringSilky(tMs, DURATION, 74);
+        const tMs = (now - startTime) * speedMultiplier, p = iosSpringSilky(tMs, DURATION, 0.025);
         detailPage.style.transform = `translate3d(${(phoneW * p).toFixed(2)}px, 0, 0)`;
         detailPage.style.boxShadow = `-10px 0 32px rgba(0, 0, 0, ${(0.12 * (1 - p)).toFixed(3)})`;
         baseScene.style.transform = `translate3d(${(-phoneW * 0.26 * (1 - p)).toFixed(2)}px, 0, 0)`;
